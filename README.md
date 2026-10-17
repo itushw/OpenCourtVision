@@ -16,7 +16,7 @@ Everything runs locally. The primary target is Apple Silicon (developed on an M2
 ## Quickstart
 
 ```bash
-git clone https://github.com/vokain/OpenCourtVision   # private repo, access required
+git clone https://github.com/voantony/OpenCourtVision   # private repo, access required
 cd OpenCourtVision
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[reel,dev]"          # add ".[stt]" on Apple Silicon for callout transcription
