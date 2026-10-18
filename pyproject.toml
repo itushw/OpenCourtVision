@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "opencourtvision"
 version = "0.1.0"
-description = "Audio-first tools that turn fixed-camera tennis match videos into point cuts, highlights, score timelines and 9:16 reels."
+description = "Multimodal (audio + vision) tools that turn fixed-camera tennis match videos into point cuts, highlights, score timelines and 9:16 reels."
 readme = "README.md"
 license = { text = "Proprietary" }
 classifiers = ["License :: Other/Proprietary License", "Private :: Do Not Upload"]

@@ -1,13 +1,14 @@
 # OpenCourtVision
 
-Audio-first tools that turn a fixed-camera tennis match recording (phone on the fence, SwingVision-style
-setups, or any 4K camera) into:
+Multimodal tools that fuse **audio and vision** to turn a fixed-camera tennis match recording (phone on the fence,
+SwingVision-style setups, or any 4K camera) into the outputs below. No single signal is trusted on its own: hits, bounces,
+point boundaries and the score are only accepted when independent audio and visual evidence agree.
 
-- **Point detection from audio**: ball-hit transients in the 1.5–6 kHz band, grouped into rallies.
+- **Point detection (audio + vision)**: ball-hit transients in the 1.5–6 kHz band fused with ball tracking and player movement; a point ends only when the signals agree it is over.
 - **Automatic warmup / match-start detection**: finds where the continuous warmup hitting ends and the first serve starts.
 - **Lossless 4K cuts**: keyframe-snapped point segments, stream-copied (no video re-encode). You get a "points only" cut and a highlights cut.
 - **Highlights**: long rallies and loud crowd/player reactions, or story beats (see below).
-- **Score tracking from spoken callouts**: transcribes the score players call before serving (English and Spanish keywords) and flags inconsistent calls.
+- **Score tracking (multi-signal)**: spoken score callouts (English and Spanish) are one input alongside serve order, side and the point winner from video; disagreements are flagged, never silently fixed.
 - **Ball-follow 9:16 reel**: tracks the ball and pans a vertical crop over the 4K frame, with slow-mo ramps at contact and captions. *(work in progress)*
 - **Story / shot finder**: per-point excitement, a momentum curve, story beats (opener, turning point, longest rally, peak, close) and difficult-shot candidates. *(work in progress)*
 
@@ -130,7 +131,7 @@ estimator fires early when its 5-minute window still overlaps the warmup. Improv
 |---|---|
 | Audio hit/rally detection, warmup cutoff, lossless cuts, highlights | Stable core, tuned on real fixed-camera doubles recordings |
 | Callout score tracking | Works for clear English/Spanish calls; mixed-language and noisy speech need work |
-| Story/shot finder | WIP: audio-only signals, heuristic weights |
+| Story/shot finder | WIP: multimodal ranking in progress (see feature branches) |
 | Ball-follow reel | WIP: HSV+motion tracker (+ optional TrackNet); coverage varies with lighting and ball colour |
 | Padel, stroke labelling | Not started (see `.github/ISSUE_SEED/`) |
 

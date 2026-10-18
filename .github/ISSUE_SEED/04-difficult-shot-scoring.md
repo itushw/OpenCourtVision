@@ -3,7 +3,7 @@
 Labels: `story`, `enhancement`
 
 ## Problem
-"Difficult shot" candidates in `story/ranking.py` come from audio timing only (reflex volleys < 0.6 s between hits, a
+"Difficult shot" candidates in `story/ranking.py` currently come from audio timing only (to be fused with ball and pose tracking) (reflex volleys < 0.6 s between hits, a
 long mid-rally gap read as a lob or overhead, a fast finish). They miss gets after apparent winners, running shots,
 and dives, and they over-score fast exchanges at the net.
 
