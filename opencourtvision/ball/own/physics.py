@@ -201,3 +201,112 @@ def filter_track(pos, fps, conf=None, min_conf=0.0, boxes_at=None, y_net=None, f
                  outliers=len(outl), arcs=len(arcs), arc_share=float((w == 1.0).sum() / n_in) if n_in else 0.0,
                  bounces=sum(e["kind"] == "bounce" for e in ev), hits=sum(e["kind"] == "hit" for e in ev))
     return dict(pos=p, conf=w, arcs=arcs, events=ev, outliers=outl, stats=stats)
+
+
+# ----------------------------------------------------------------------------------------------------------- opts (19 Oct)
+def reject_static(pos, conf=None, min_conf=0.0, window=15, max_extent=STATIC_PX, scale=1.0):
+    """Hard-negative gate: zero out detections that barely move over `window` frames (spare balls, shoes, line glints).
+
+    Keeps any detection whose neighbourhood span exceeds max_extent*scale, or that has fewer than 3 peers in-window.
+    """
+    pos = np.asarray(pos, float).copy()
+    T = len(pos)
+    ok = np.isfinite(pos[:, 0])
+    if conf is not None:
+        ok &= np.asarray(conf, float) >= min_conf
+    thr = max_extent * scale
+    for i in np.where(ok)[0]:
+        lo, hi = max(0, i - window), min(T, i + window + 1)
+        pts = pos[lo:hi][np.isfinite(pos[lo:hi, 0])]
+        if len(pts) < 3:
+            continue
+        if float(np.ptp(pts[:, 0])) <= thr and float(np.ptp(pts[:, 1])) <= thr:
+            pos[i] = np.nan
+    return pos
+
+
+def segment_arcs_audio(pos, conf=None, min_conf=0.0, max_gap=MAX_GAP, scale=1.0, audio_breaks=None):
+    """Like segment_arcs, but frames in `audio_breaks` (iterable of ints) always start a new arc.
+
+    Hits and padel glass rebounds break smooth motion; audio onsets mark those moments so the 2D filter may turn.
+    """
+    breaks = set(int(i) for i in (audio_breaks or ()) if i is not None)
+    pos = np.asarray(pos, float)
+    ok = np.isfinite(pos[:, 0])
+    if conf is not None:
+        ok &= np.asarray(conf, float) >= min_conf
+    pts = np.where(ok)[0]
+    if len(pts) < MIN_PTS:
+        return [], list(map(int, pts))
+    max_step = MAX_STEP * scale
+    arcs, outliers, cur = [], [], []
+
+    def close(c):
+        if len(c) >= MIN_PTS:
+            a = Arc(c, pos[c])
+            extent = float(np.hypot(np.ptp(a.xy[:, 0]), np.ptp(a.xy[:, 1])))
+            if extent >= STATIC_PX * scale and float(np.median(np.linalg.norm(np.diff(a.xy, axis=0), axis=1))) >= MIN_SPEED * scale:
+                arcs.append(a)
+            else:
+                outliers.extend(map(int, c))
+        else:
+            outliers.extend(map(int, c))
+
+    k = 0
+    while k < len(pts):
+        i = int(pts[k])
+        if not cur:
+            cur = [i]; k += 1; continue
+        gap = i - cur[-1]
+        jump = gap > max_gap or np.hypot(*(pos[i] - pos[cur[-1]])) > max_step * max(gap, 1)
+        force = i in breaks or cur[-1] in breaks
+        if force:
+            close(cur)
+            cur = [i]; k += 1; continue
+        if not jump and len(cur) < 3:
+            cur.append(i); k += 1; continue
+        if not jump:
+            a = Arc(cur[-12:], pos[cur[-12:]])
+            if float(np.hypot(*(a.at(i) - pos[i]))) <= _tol(a.vel(cur[-1]), scale):
+                cur.append(i); k += 1; continue
+        if k + 1 < len(pts) and pts[k + 1] - cur[-1] <= max_gap:
+            j = int(pts[k + 1])
+            if len(cur) >= 3:
+                a = Arc(cur[-12:], pos[cur[-12:]])
+                back = float(np.hypot(*(a.at(j) - pos[j]))) <= _tol(a.vel(cur[-1]), scale)
+            else:
+                back = np.hypot(*(pos[j] - pos[cur[-1]])) <= max_step * (j - cur[-1]) and np.hypot(*(pos[j] - pos[i])) > max_step * (j - i)
+            if back:
+                outliers.append(i); k += 1; continue
+        last = cur[-1]
+        close(cur)
+        cur = [last, i] if (i - last <= 2 and not jump) else [i]
+        k += 1
+    if cur:
+        close(cur)
+    return arcs, sorted(set(outliers) - {int(x) for a in arcs for x in a.idx})
+
+
+def filter_track_opt(pos, fps, conf=None, min_conf=0.0, boxes_at=None, y_net=None, frame_w=1280,
+                     max_fill=4, arc_ok=None, audio_breaks=None, hardneg_static=False):
+    """filter_track + optional static hard-negative reject and audio-anchored arc breaks (US-safe, image-space)."""
+    pos = np.asarray(pos, float)
+    scale = frame_w / 1280.0
+    if hardneg_static:
+        pos = reject_static(pos, conf, min_conf, scale=scale)
+    if audio_breaks:
+        arcs, outl = segment_arcs_audio(pos, conf, min_conf, scale=scale, audio_breaks=audio_breaks)
+    else:
+        arcs, outl = segment_arcs(pos, conf, min_conf, scale=scale)
+    if arc_ok is not None:
+        bad = [a for a in arcs if not arc_ok(a)]
+        arcs = [a for a in arcs if arc_ok(a)]
+        outl = sorted(set(outl) | {int(i) for a in bad for i in a.idx})
+    p, w = densify(arcs, len(pos), max_fill=max_fill)
+    ev = events(arcs, fps, boxes_at, y_net, scale=scale)
+    n_in = int(np.isfinite(pos[:, 0]).sum())
+    stats = dict(frames=len(pos), detections=n_in, inliers=int((w == 1.0).sum()), filled=int((w == FILL_W).sum()),
+                 outliers=len(outl), arcs=len(arcs), arc_share=float((w == 1.0).sum() / n_in) if n_in else 0.0,
+                 bounces=sum(e["kind"] == "bounce" for e in ev), hits=sum(e["kind"] == "hit" for e in ev),
+                 audio_breaks=len(audio_breaks or ()), hardneg_static=bool(hardneg_static))
+    return dict(pos=p, conf=w, arcs=arcs, events=ev, outliers=outl, stats=stats)

@@ -1,0 +1,111 @@
+{
+ "schema": "ocv.ball_net_opt_scoreboard.v1",
+ "date": "2026-10-19",
+ "note": "Summary only. Private labels/footage not committed. Mac event_harness run blocked (machine unreachable); opts 1\u20132 from physics_ball_17oct held-out; opt 3 unit-tested, full event_harness pending reconnect.",
+ "unconstrained_column": {
+  "source": "physics3d best (p3) held-out 51-101",
+  "sv3d_recall": 0.786,
+  "sv3d_precision": 0.816,
+  "bounces_per_point": 0.529,
+  "ms_per_frame": 3.76,
+  "point_winner_S6_EU": 0.673,
+  "point_winner_S6_US": 0.644,
+  "note": "3D ODE outputs live under research/unconstrained; excluded from US artefact"
+ },
+ "opt_gains": [
+  {
+   "name": "top6_heatmap_peaks",
+   "arms": "p3 vs p3_top1",
+   "metric": "sv3d_recall",
+   "before": 0.446,
+   "after": 0.786,
+   "delta_pts": 34.0,
+   "why_pw": "More last-contact ball presence for hitter cues"
+  },
+  {
+   "name": "joint_bounce_fit",
+   "arms": "p3 vs p3_nojoint",
+   "metric": "bounces_per_point",
+   "before": 0.0,
+   "after": 0.529,
+   "delta_pts": null,
+   "delta_abs": 0.529,
+   "sv3d_recall_before": 0.714,
+   "sv3d_recall_after": 0.786,
+   "why_pw": "Last-bounce geometry for S6 in/out hard rules"
+  },
+  {
+   "name": "audio_breaks_plus_static_hardneg",
+   "arms": "base_audio_hardneg vs base",
+   "metric": "event_hit_recall (pending Mac harness)",
+   "before": null,
+   "after": null,
+   "status": "implemented+unit-tested; event_harness pending Mac reconnect",
+   "why_pw": "US-safe abrupt turns at hits; drop spare-ball/shoe tracks"
+  }
+ ],
+ "matchstate_row": {
+  "n_points": 101,
+  "n_non_points": 65,
+  "best_single_signal": "formation_proxy_dur_hits",
+  "formation_proxy": {
+   "point_recall": 0.881,
+   "false_reject_points": 12,
+   "nonpoint_reject_rate": 0.538,
+   "false_keep_nonpoints": 30,
+   "taps_per_100": 41.6
+  },
+  "recall_biased_rules": {
+   "point_recall": 0.98,
+   "false_reject_points": 2,
+   "nonpoint_reject_rate": 0.031,
+   "false_keep_nonpoints": 63,
+   "taps_per_100": 64.4
+  },
+  "ridge_holdout": {
+   "split": "time_order_half",
+   "thresh": 0.02,
+   "point_recall": 1.0,
+   "false_reject_points": 0,
+   "nonpoint_reject_rate": 0.0,
+   "false_keep_nonpoints": 33,
+   "taps_per_100": 66.0,
+   "n_test": 83,
+   "feat_names": [
+    "dur_s",
+    "n_hits",
+    "hit_rate",
+    "med_interhit",
+    "pause_before",
+    "pause_after",
+    "cover_frac",
+    "has_score_before",
+    "server_known",
+    "server_alternates",
+    "long_gap_changeover",
+    "early_in_file",
+    "late_in_file",
+    "short_burst",
+    "cooperative"
+   ]
+  }
+ },
+ "bad_footage": {
+  "conditions": [
+   "clean",
+   "shake",
+   "blur",
+   "lowlight",
+   "bitrate",
+   "fence_mesh",
+   "glare",
+   "far_crop",
+   "low_angle",
+   "wind_audio_proxy"
+  ],
+  "harness": "tools/ball_tracker/event_harness.py",
+  "status": "suite implemented; per-condition numbers pending Mac reconnect"
+ },
+ "iphone_floor": "iPhone 15 Pro (A17 Pro, 8 GB); ball U-Net latency budget sized to 15 Pro ANE",
+ "n1_n5_3d": "physics3d 3D ODE violates N2/D2 as product output; lives in research/unconstrained; US EXCLUDE_US + denylist"
+}

@@ -155,3 +155,93 @@ def perturb_homography(H, offset, size):
     w, h = size
     S = np.array([[1, 0, offset[0] * w], [0, 1, offset[1] * h], [0, 0, 1.0]])
     return S @ np.asarray(H, float)
+
+
+# ----------------------------------------------------------------------------------------------------------- bad footage (ball / PW)
+# Antony 19 Oct: great results from really bad recordings. Geometric suite() covers shake/drift/bump/pan/crop/mount.
+# These extras degrade *tracks and candidates* (analysis-side) to stand in for blur, fence/mesh, night, bitrate, etc.
+
+
+def degrade_candidates(cands, condition, seed=0, y_net=None):
+    """Apply a named bad-footage condition to candidate peaks (T, K, 3) = x,y,score. Returns a copy.
+
+    Conditions (synthetic stand-ins where real labelled clips are missing):
+      clean, shake, blur, lowlight, bitrate, fence_mesh, glare, far_crop, low_angle, wind_audio_proxy
+    """
+    c = np.asarray(cands, float).copy()
+    rng = np.random.default_rng(seed)
+    T = len(c)
+    if condition in ("clean", None, ""):
+        return c
+    if condition == "shake":
+        # ~4 px RMS jitter at 1280-wide analysis (hand-held)
+        jitter = rng.normal(0, 4.0, size=c[:, :, :2].shape)
+        ok = np.isfinite(c[:, :, 0])
+        c[:, :, :2] = np.where(ok[..., None], c[:, :, :2] + jitter, c[:, :, :2])
+    elif condition == "blur":
+        # motion blur: smear peak toward previous frame + drop score
+        for t in range(1, T):
+            ok = np.isfinite(c[t, :, 0]) & np.isfinite(c[t - 1, :, 0])
+            c[t, ok, :2] = 0.55 * c[t, ok, :2] + 0.45 * c[t - 1, ok, :2]
+            c[t, ok, 2] *= 0.7
+    elif condition == "lowlight":
+        # night / low light: kill weak peaks, add salt noise peaks
+        weak = np.isfinite(c[:, :, 2]) & (c[:, :, 2] < 0.65)
+        c[weak] = np.nan
+        for t in range(0, T, 3):
+            k = int(rng.integers(0, c.shape[1]))
+            if not np.isfinite(c[t, k, 0]):
+                c[t, k] = (rng.uniform(100, 1180), rng.uniform(80, 640), rng.uniform(0.35, 0.55))
+    elif condition == "bitrate":
+        # compression: quantise positions to 4 px grid, drop every other weak peak
+        ok = np.isfinite(c[:, :, 0])
+        c[:, :, :2] = np.where(ok[..., None], np.round(c[:, :, :2] / 4.0) * 4.0, c[:, :, :2])
+        drop = ok & (c[:, :, 2] < 0.7) & (rng.random(ok.shape) < 0.35)
+        c[drop] = np.nan
+    elif condition == "fence_mesh":
+        # padel glass / fence: periodic false peaks on a grid + slight score boost of clutter
+        for t in range(0, T, 2):
+            k = int(rng.integers(0, c.shape[1]))
+            c[t, k] = (200 + 40 * ((t // 2) % 20), 150 + 30 * ((t // 5) % 12), 0.45)
+    elif condition == "glare":
+        # sun glare / backlight: wipe a band of the far half
+        if y_net is None:
+            y_net = 280.0
+        far = np.isfinite(c[:, :, 1]) & (c[:, :, 1] < y_net)
+        c[far & (rng.random(far.shape) < 0.55)] = np.nan
+    elif condition == "far_crop":
+        # low phone height / partial court: top 25% of frame gone (far baseline)
+        cut = np.isfinite(c[:, :, 1]) & (c[:, :, 1] < 180)
+        c[cut] = np.nan
+    elif condition == "low_angle":
+        # odd / low angle: squash y toward bottom (perspective exaggeration) + noise
+        ok = np.isfinite(c[:, :, 1])
+        c[:, :, 1] = np.where(ok, 720 - (720 - c[:, :, 1]) * 0.75 + rng.normal(0, 2, c[:, :, 1].shape), c[:, :, 1])
+    elif condition == "wind_audio_proxy":
+        # no visual change; harness treats audio contacts as 40% dropped (caller-side). Keep cands clean.
+        pass
+    else:
+        raise ValueError(f"unknown bad-footage condition: {condition}")
+    return c
+
+
+def bad_footage_suite():
+    """Named conditions for the ball/point-winner bad-footage split (eng notes §2.5.3)."""
+    return [
+        "clean", "shake", "blur", "lowlight", "bitrate", "fence_mesh",
+        "glare", "far_crop", "low_angle", "wind_audio_proxy",
+    ]
+
+
+def depth_bin(y, y_net, y_near=None):
+    """near / mid / far from image y (analysis px). y increases toward the near baseline on a fence cam."""
+    if not np.isfinite(y) or y_net is None:
+        return "unknown"
+    # far = above net (smaller y), near = below a band under the net
+    if y < y_net - 40:
+        return "far"
+    if y_near is not None and y > y_near:
+        return "near"
+    if y > y_net + 80:
+        return "near"
+    return "mid"

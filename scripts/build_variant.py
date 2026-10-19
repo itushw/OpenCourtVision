@@ -12,7 +12,15 @@ import shutil
 import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-EXCLUDE_US = ("opencourtvision/variants/full", "opencourtvision/scoring/decoder.py", "opencourtvision/pose/syllables.py")
+EXCLUDE_US = (
+    "opencourtvision/variants/full",
+    "opencourtvision/scoring/decoder.py",
+    "opencourtvision/pose/syllables.py",
+    # Unconstrained research track (eng notes §2.5.4 / §2.10): 3D ODE, speed, multi-phone 3D, etc.
+    "opencourtvision/research",
+    "opencourtvision/ball/physics3d.py",
+    "opencourtvision/ball/physics3d_synth.py",
+)
 
 
 def build(variant, out):

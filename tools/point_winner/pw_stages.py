@@ -55,10 +55,15 @@ class View:
 
 
 def apply_court_override(courts_by_view, path):
-    """Replace per-view homographies with manual court-setup fits ({view, H_img2court} or a list of them)."""
+    """Replace per-view homographies with manual court-setup fits ({view, H_img2court} or a list of them).
+
+    Used by physball_eval (--court_override / --fix_court) and by pw_stages itself. The fixture is the
+    N1-style court-setup tap result (tests/fixtures/court_17oct_view0_manual.json), not private labels.
+    """
     cbv = [dict(c) for c in courts_by_view]
     if path:
-        ov = json.load(open(path)); ov = ov if isinstance(ov, list) else [ov]
+        ov = json.load(open(path))
+        ov = ov if isinstance(ov, list) else [ov]
         for o in ov:
             cbv[o["view"]].update(H_img2court=o["H_img2court"], detected=True, manual=True)
     return cbv
@@ -351,7 +356,7 @@ def main():
     a = ap.parse_args()
     L = json.load(open(a.labels))
     P = json.load(open(a.prelabels))
-    views = [View(c) for c in apply_court_override(P["courts_by_view"], a.court_override)]
+    views = [View(c) for c in apply_court_override(P["courts_by_view"], getattr(a, "court_override", None))]
     hits = sorted(c["t"] for r in P["rallies"] for c in r["contacts"])
     bounces = sorted((b for r in P["rallies"] for b in r.get("bounces", [])), key=lambda b: b["t"])
     env = np.load(a.audio)[0] if a.audio else None

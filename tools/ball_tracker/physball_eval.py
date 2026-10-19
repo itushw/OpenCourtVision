@@ -186,7 +186,7 @@ def run_p3(cam, cands, cfg, boxes_at):
     return dict(pos=out["pos"], conf=out["conf"], events=ev, stats=out["stats"], flights=out["flights"])
 
 
-ARMS = ("base_raw", "base", "p3", "p3_top1", "p3_nospin", "p3_nojoint", "p3_noterm")
+ARMS = ("base_raw", "base", "base_audio", "base_hardneg", "base_audio_hardneg", "p3", "p3_top1", "p3_nospin", "p3_nojoint", "p3_noterm")
 
 
 def arm_output(arm, ctx, cam, cands, cfg):
@@ -195,6 +195,20 @@ def arm_output(arm, ctx, cam, cands, cfg):
         return raw, None
     if arm == "base":
         ph = ctx.phys(raw)
+        return ph["pos"], ph
+    if arm in ("base_audio", "base_hardneg", "base_audio_hardneg"):
+        from opencourtvision.ball.own.physics import filter_track_opt
+        # map absolute audio contact times onto clip frames
+        breaks = []
+        if arm in ("base_audio", "base_audio_hardneg"):
+            for ht in getattr(ctx, "hits", []) or []:
+                k = int(round((ht - ctx.t0) * C.AFPS))
+                if 0 <= k < ctx.n:
+                    breaks.append(k)
+        ph = filter_track_opt(
+            raw, C.AFPS, boxes_at=ctx.bx, y_net=getattr(ctx, "y_net", None), frame_w=C.AW,
+            audio_breaks=breaks or None, hardneg_static=arm in ("base_hardneg", "base_audio_hardneg"),
+        )
         return ph["pos"], ph
     if cam is None:
         return np.full((len(cands), 2), np.nan), dict(conf=np.zeros(len(cands)), events=[])

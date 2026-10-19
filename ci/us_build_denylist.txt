@@ -25,3 +25,13 @@ _global_decode
 sticky_viterbi
 Viterbi
 viterbi
+# Unconstrained research track (19 Oct): never in Vamos US
+opencourtvision.research
+research/unconstrained
+physics3d
+BallPhysics3D
+fit_flight
+ballistic_dlt
+shot_speed_3d
+TwoPhone3DFusion
+UnconstrainedScoreDecode
