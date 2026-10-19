@@ -48,6 +48,8 @@ debug field) and passes when <= jerk_ratio x the calibration baseline; with no b
 The baseline should be the v3 reel's float path. That path cannot be rebuilt (its ball track was not kept), so the
 example config uses the cross-check value: v3's rendered crop centre smoothed by a 9-frame centred mean (jerk_baseline_source).
 """
+import time
+
 import numpy as np
 
 CAMERA = dict(
@@ -98,7 +100,23 @@ CAMERA = dict(
     wide_spread_frac=0.6, wide_min_fast=3, wide_fast_gap_s=0.8, max_wide=1,
     jerk_baseline=None, jerk_ratio=0.5,               # px/frame^3 of the v3 reel; pass <= 0.5 x baseline
     jerk_baseline_source=None,                        # where the baseline came from (e.g. "cross-check: ...")
+    plan_budget_s=20.0,                               # v4.7: wall-time budget for plan_clip (all re-plans included); past it
+                                                      # the clip falls back to safe_plan (never hangs: P059/P062/P082 600 s+)
+    locked_wide=False,                                # v4.7 broadcast grammar (16:9): the full source frame, no pans at all
+    safe_hold_s=0.6,                                  # v4.7 safe_plan: a framing key is held this long around its contact
 )
+
+
+class PlanTimeout(RuntimeError):
+    """plan_clip ran past cfg['_deadline'] (time.monotonic()); callers fall back to safe_plan / locked wide."""
+
+
+def _deadline_left(cfg):
+    d = cfg.get("_deadline")
+    if d is None: return None
+    left = d - time.monotonic()
+    if left <= 0: raise PlanTimeout(f"camera planner over its {cfg.get('plan_budget_s', '?')} s budget")
+    return left
 
 
 def crop_size(h_frac, SH=2160):
@@ -671,8 +689,13 @@ def gate_plan(gates, n, fps, cw, SW, fast=None, cfg=CAMERA, lead_s=0.35, win=6, 
     for r, row in enumerate(rows):
         if row[6] is not None: cost[os_ + r] = row[6]
     bounds = [(cw[q] / 2, SW - cw[q] / 2) for q in range(n)] + [(0, None)] * (N - n)
-    res = linprog(cost, A_ub=Aub, b_ub=np.array(b), bounds=bounds, method="highs")
-    if res.status != 0: raise RuntimeError(f"gate LP failed: {res.message}")
+    left = _deadline_left(cfg)                           # v4.7: the LP never runs past the clip's planning budget
+    res = linprog(cost, A_ub=Aub, b_ub=np.array(b), bounds=bounds, method="highs",
+                  options=({"time_limit": max(0.2, left)} if left is not None else None))
+    if res.status != 0:
+        if left is not None: _deadline_left(cfg)
+        if res.status == 1 and left is not None: raise PlanTimeout("gate LP hit the planning budget")
+        raise RuntimeError(f"gate LP failed: {res.message}")
     x = res.x[:n]; slack = [float(v) for v in res.x[og:og + G]]
     _, _, quick, segs = cap_report(x, cw, fps, fast, cfg, detail=True)
     if quick and _round < 6:                             # forbid each too-early reversal and re-solve
@@ -1008,6 +1031,7 @@ def plan_clip(boxes, ball_xy, ball_x, contacts, t0, fps, SW=3840, SH=2160, cfg=C
     bsrc = [[(b[0] * scale, b[1] * scale) for b in bb] for bb in boxes]
     extra = np.zeros(n); infeasible = []; lp_error = None
     for it in range(max_iter):
+        _deadline_left(cfg)                                           # v4.7: never hang (raises PlanTimeout)
         ht = zoom_target(n, fps, t0, fb, sp, big_shots, cfg, SH, np.maximum(need_v, extra), punch_in)
         must = extra > cfg["h_fast_ceiling"] + 1e-6
         ht = np.where(fast & ~must, np.minimum(ht, cfg["h_fast_ceiling"]), ht)
@@ -1030,6 +1054,8 @@ def plan_clip(boxes, ball_xy, ball_x, contacts, t0, fps, SW=3840, SH=2160, cfg=C
                 if not new: break
                 cuts += new
                 x, reached, _ = gate_plan(gates, n, fps, cw, SW, fast, cfg, cuts=cuts, **kw)
+        except PlanTimeout:
+            raise
         except RuntimeError as e:                             # LP failure: treat the clip as unplannable
             lp_error = str(e); x = np.full(n, SW / 2.0); reached = [False] * len(gates)
             break
@@ -1062,6 +1088,114 @@ def plan_clip(boxes, ball_xy, ball_x, contacts, t0, fps, SW=3840, SH=2160, cfg=C
     return dict(h=h, cw=cw, ch=ch, cx=cx, fast=fast, roles=roles, gates=gates, reached=reached, caps=caps, iters=it + 1,
                 infeasible=bad, infeasible_pairs=pre, lp_error=lp_error, feasible=not bad, source_edge=edge,
                 serve_i=serve_i_qa, server=strk, server_check=srv_check)
+
+
+def _roles_and_server(boxes, ball_xy, contacts, t0, fps, cfg, sides, kinds):
+    roles = contact_roles(boxes, ball_xy, sorted(contacts), t0, fps, cfg, sides=sides, kinds=kinds)
+    ymid = _ymid(boxes)
+    srole = serve_role(roles, t0, cfg, kinds)
+    strk = server_track(boxes, srole, ymid) if srole is not None else {}
+    chk = roles[0].get("server_check") if roles else None
+    i_s = srole["i"] if srole is not None else (roles[0]["i"] if chk is not None and roles[0]["t"] - t0 >= cfg.get("preserve_min_s", 1.0) else None)
+    return roles, strk, chk, i_s
+
+
+def _box_at(track, i):
+    if not track: return None
+    k = min(track, key=lambda q: abs(q - i))
+    return track[k] if abs(k - i) <= 12 else None
+
+
+def safe_plan(boxes, ball_xy, contacts, t0, fps, SW=3840, SH=2160, cfg=CAMERA, scale=3.0, sides=None, kinds=None,
+              why="fallback"):
+    """v4.7 safe 9:16 plan (no LP, bounded time): full-height crop, so the framing can only gain width, never clip by
+    zooming. Keys: the server from the first frame to the serve; at each contact the hitter and the receiver (their
+    union when it fits, else the hitter kept fully inside with the crop slid toward the receiver), held safe_hold_s;
+    eased between keys, then the pan / acceleration caps, a low-pass for jerk and the caps again; clamped to the source
+    frame. -> the plan_clip dict shape (feasible = no hard key needed more than the crop width)."""
+    n = len(boxes)
+    roles, strk, chk, i_s = _roles_and_server(boxes, ball_xy, contacts, t0, fps, cfg, sides, kinds)
+    h = np.ones(n); cw, ch = crop_size(h, SH); c0 = float(cw[0]); m = cfg["rel_margin"] * c0
+    keys, over = [], []
+    def key(i, lo, hi):                                   # [lo, hi] = must-see span (source px) at frame i
+        if hi - lo <= c0 - 2 * m: keys.append((i, (lo + hi) / 2)); return True
+        keys.append((i, None)); return False
+    if strk:
+        ks = sorted(strk); b0 = strk[ks[0]]
+        keys.append((0, (b0[0] + b0[1]) / 2 * scale))
+        if i_s is not None:
+            bs = _box_at(strk, i_s) or b0; keys.append((i_s, (bs[0] + bs[1]) / 2 * scale))
+    for r in roles:
+        hb = _box_at(r["hitter"], r["i"])
+        if hb is None: continue
+        lo, hi = hb[0] * scale, hb[1] * scale
+        if r.get("receiver") is not None and r.get("recv_t") is not None:
+            ir = int(round(r["i"] + (r["recv_t"] - r["t"]) * fps)); rb = _box_at(r["receiver"], ir)
+            if rb is not None:
+                L, R = min(lo, rb[0] * scale), max(hi, rb[1] * scale)
+                if not key(r["i"], L, R):                  # too wide: hitter inside, slid toward the receiver
+                    keys.pop(); toward = 1 if rb[0] * scale > lo else -1
+                    c = (lo + c0 / 2 - m) if toward > 0 else (hi - c0 / 2 + m)
+                    keys.append((r["i"], c)); over.append(round(t0 + r["i"] / fps, 2))
+                    keys.append((min(n - 1, ir), (rb[0] + rb[1]) / 2 * scale))
+                continue
+        keys.append((r["i"], (lo + hi) / 2))
+    keys = sorted([(i, c) for i, c in keys if c is not None and 0 <= i < n])
+    if not keys:
+        tgt = np.full(n, SW / 2.0)
+    else:
+        hold = int(round(cfg["safe_hold_s"] * fps / 2))
+        xs, ys = [], []
+        for i, c in keys:
+            for q in (max(0, i - hold), min(n - 1, i + hold)): xs.append(q); ys.append(c)
+        order = np.argsort(xs, kind="stable"); xs = np.asarray(xs)[order]; ys = np.asarray(ys)[order]
+        tgt = np.interp(np.arange(n), xs, ys)
+    fast = flight_mask(n, fps, t0, sorted(contacts), cfg)
+    x = pan_caps(_gauss(tgt, 0.25 * fps), cw, fps, None, cfg, fast)
+    x = pan_caps(_gauss(x, 0.35 * fps), cw, fps, None, cfg, fast)
+    cx = np.clip(x, cw / 2, SW - cw / 2)
+    caps = cap_report(cx, cw, fps, fast, cfg)
+    edge = source_edge_check(roles, scale, SW, fps, t0, cfg)
+    return dict(h=h, cw=cw, ch=ch, cx=cx, fast=fast, roles=roles, gates=[], reached=[], caps=caps, iters=0,
+                infeasible=over, infeasible_pairs=[], lp_error=None, feasible=not over, source_edge=edge,
+                serve_i=i_s, server=strk, server_check=chk, planner="safe_plan", fallback=why)
+
+
+def locked_wide_plan(boxes, ball_xy, contacts, t0, fps, SW=3840, SH=2160, cfg=CAMERA, scale=3.0, sides=None, kinds=None):
+    """v4.7 broadcast grammar for 16:9 (Antony, 19 Oct: Wimbledon / US Open): a steady, locked wide shot of the whole
+    source frame during the rally; no pans, no zoom, no planner (so no timeout, no jerk, no reversal, nobody clipped by
+    the crop). Roles and the server are still computed so the same QA runs on what is shown."""
+    n = len(boxes)
+    roles, strk, chk, i_s = _roles_and_server(boxes, ball_xy, contacts, t0, fps, cfg, sides, kinds)
+    cw, ch = np.full(n, SW), np.full(n, SH)
+    cx = np.full(n, SW / 2.0)
+    return dict(h=np.ones(n), cw=cw, ch=ch, cx=cx, fast=np.zeros(n, bool), roles=roles, gates=[], reached=[],
+                caps=(0.0, 0.0, []), iters=0, infeasible=[], infeasible_pairs=[], lp_error=None, feasible=True,
+                source_edge=source_edge_check(roles, scale, SW, fps, t0, cfg), serve_i=i_s, server=strk,
+                server_check=chk, planner="locked_wide")
+
+
+def plan_clip_capped(boxes, ball_xy, ball_x, contacts, t0, fps, SW=3840, SH=2160, cfg=CAMERA, scale=3.0, roles_qa=None,
+                     **kw):
+    """v4.7 entry point: locked wide when cfg['locked_wide']; else plan_clip under plan_budget_s, falling back to
+    safe_plan on a timeout or LP failure, and also when plan_clip's result is infeasible and safe_plan frames more of
+    the hitters / receivers (roles_qa(plan) -> clipped count; the caller renders x/y with it)."""
+    sides, kinds = kw.get("sides"), kw.get("kinds")
+    if cfg.get("locked_wide"):
+        return locked_wide_plan(boxes, ball_xy, contacts, t0, fps, SW, SH, cfg, scale, sides, kinds)
+    t_start = time.monotonic()
+    try:
+        gp = plan_clip(boxes, ball_xy, ball_x, contacts, t0, fps, SW, SH,
+                       dict(cfg, _deadline=t_start + float(cfg.get("plan_budget_s", 20.0))), scale, **kw)
+        gp["planner"] = "gate_plan"
+    except PlanTimeout as e:
+        gp = safe_plan(boxes, ball_xy, contacts, t0, fps, SW, SH, cfg, scale, sides, kinds, why=f"timeout: {e}")
+    gp["plan_s"] = round(time.monotonic() - t_start, 2)
+    if gp["planner"] == "gate_plan" and (gp.get("lp_error") or not gp["feasible"]) and roles_qa is not None:
+        alt = safe_plan(boxes, ball_xy, contacts, t0, fps, SW, SH, cfg, scale, sides, kinds, why="gate plan infeasible")
+        if roles_qa(alt) <= roles_qa(gp):
+            alt["plan_s"] = round(time.monotonic() - t_start, 2); return alt
+    return gp
 
 
 def infeasible_decision(plan, n_wide, cfg=CAMERA, roles_qa=None):

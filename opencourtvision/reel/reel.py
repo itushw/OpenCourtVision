@@ -202,7 +202,13 @@ def build(cfg, work, out=None, tracknet_dir=None):
             # the verified side picks the server (the deeper player of that side); later hitters stay nearest-to-ball,
             # since a side filter on merged motion blobs can force a box wider than the crop (P79 4147.5, MD set)
             sides = [(sd.get(t) if sd.get(t) in ("near", "far") else None) if (i == 0 and srv) else None for i, t in enumerate(ct)]
-            gp = camera.plan_clip(boxes, pos, bx, ct, a, FPS, SW, SH, cam, S, fbm, need, big, punch, sides=sides, kinds=kinds)
+            def _clipped(plan_):                                     # v4.7: hitters + receivers clipped as rendered
+                x_ = np.clip(np.round(plan_["cx"] - plan_["cw"] / 2), 0, SW - plan_["cw"]).astype(int)
+                y_ = camera.vertical_follow(top, bot, plan_["ch"], FPS, SH, cam, punch_frames) if not np.isnan(top).all() else np.zeros(n, int)
+                q_ = camera.role_clip_qa(plan_["roles"], x_, y_, plan_["cw"], plan_["ch"], S, SW, FPS, a, cam, False)
+                return q_["contacts_hitter_clipped"] + q_["receptions_receiver_clipped"]
+            gp = camera.plan_clip_capped(boxes, pos, bx, ct, a, FPS, SW, SH, cam, S, roles_qa=_clipped, fallback=fbm,
+                                         need_v=need, big_shots=big, punch_in=punch, sides=sides, kinds=kinds)
             hfrac, cw, ch, cx = gp["h"], gp["cw"], gp["ch"], gp["cx"]
             pp["fast"] = gp["fast"]
         else:                                                        # no verified contact: 303246d follower
@@ -212,7 +218,10 @@ def build(cfg, work, out=None, tracknet_dir=None):
             cx = np.clip(camera.follow_pan(np.clip(pp["planned"], cw / 2, SW - cw / 2), cw, cw_def, FPS, pp["fast"], punch_frames, cam),
                          cw / 2, SW - cw / 2)                  # float centre path
         x = np.clip(np.round(cx - cw / 2), 0, SW - cw).astype(int)
-        y = camera.vertical_follow(top, bot, ch, FPS, SH, cam, punch_frames)
+        if gp is not None and gp.get("planner") == "locked_wide":
+            y = np.zeros(n, int)                                       # the whole source frame
+        else:
+            y = camera.vertical_follow(top, bot, ch, FPS, SH, cam, punch_frames)
         mode = m.get("mode", "auto")
         wide, wide_why = (mode == "wide"), "forced by config"
         if mode == "auto": wide, wide_why = camera.wide_trigger(sp, m.get("hits", []), FPS, SH, cam)
@@ -249,7 +258,8 @@ def build(cfg, work, out=None, tracknet_dir=None):
                            pan_fast_frames=int(pp["fast"].sum()), exit_predicted_frames=pp["exit_frames"],
                            vertical="player box" if not np.isnan(top).all() else "center_y fallback (no player boxes)",
                            players_clipped_frames=int(clipped.sum()) if not np.isnan(top).all() else None,
-                           planner="gate_plan" if gp is not None else "follow_pan", reject=reject, player_boxes=box_src)
+                           planner=(gp.get("planner", "gate_plan") if gp is not None else "follow_pan"), reject=reject, player_boxes=box_src,
+                           plan_s=(gp.get("plan_s") if gp is not None else None), plan_fallback=(gp.get("fallback") if gp is not None else None))
         if gp is not None:
             rq = camera.role_clip_qa(gp["roles"], x, y, cw, ch, S, SW, FPS, a, cam, wide)
             stats[name].update(roles_qa=rq, caps=dict(v_over_cap=round(gp["caps"][0], 3), a_over_cap=round(gp["caps"][1], 3),

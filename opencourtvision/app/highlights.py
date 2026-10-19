@@ -36,8 +36,9 @@ from ..detection.audio import detect_hits, extract_wav, loudness, read_wav
 from ..ffmpeg import ffmpeg_bin, ffprobe_bin, is_macos
 
 SPORT = {  # max gap between hits inside one rally (s); padel rallies have wall bounces and slower lobs
-    "tennis": dict(gap=4.0), "padel": dict(gap=4.5), "pickleball": dict(gap=3.5)}
-HL = dict(min_hits=3, split_over_s=35.0, piece_s=18.0, pre=3.5, post=2.5, reel_s=60.0, reel_clips=8, social_max_rally_s=22.0, n_clips=10,
+    "tennis": dict(gap=4.0, th=14.0), "padel": dict(gap=4.5, th=11.0), "pickleball": dict(gap=3.5, th=14.0)}
+# padel th: softer hits (no strings ping, glass/turf court) measured on CC padel clips: 14 dB missed most rallies
+HL = dict(min_hits=3, split_over_s=35.0, piece_s=18.0, pre=3.5, post=2.5, reel_s=75.0, reel_clips=8, social_max_rally_s=12.0, n_clips=10,
           motion_topk=14, motion_fps=3, motion_w=128, motion_h=72, idle_ratio=0.30, serve_reset_s=6.0,
           fast_gap_s=0.95, recruit_min_s=180.0, recruit_target_s=240.0, recruit_max_s=300.0)
 
@@ -99,8 +100,8 @@ def split_long(r, max_s=HL["split_over_s"], piece_s=HL["piece_s"]):
     return out
 
 
-def rallies_from_audio(le, bg, gap):
-    t, amp = detect_hits(le, bg)
+def rallies_from_audio(le, bg, gap, th=14.0):
+    t, amp = detect_hits(le, bg, th=th)
     R = []
     for r in group_hits(t, amp, gap):
         R += split_long(r)
@@ -465,8 +466,18 @@ def run(video, out=None, sport="tennis", preset="social", style="vamos_clean_v1"
     le, bg, lb = loudness(sr, x)
     T["audio"] = round(time.time() - t, 1)
     t = time.time()
-    gap = SPORT.get(sport, SPORT["tennis"])["gap"]
-    R, n_hits = rallies_from_audio(le, bg, gap)
+    sp = SPORT.get(sport, SPORT["tennis"])
+    R, n_hits = rallies_from_audio(le, bg, sp["gap"], sp["th"])
+    # whole clips only (R-WHOLE): 3 s before the first hit and 2 s after the last must exist in the video
+    R = [r for r in R if r["t0"] >= 3.0 and r["t1"] + 2.0 <= meta["duration"]]
+    # a match (serve pattern) skips its warm-up; lessons / drills / practice keep everything (no match structure)
+    from ..detection.audio import group_rallies
+    from ..detection.match_start import warmup_cutoff
+    from ..editloop.modes import suggest_mode
+    t_, a_ = detect_hits(le, bg, th=sp["th"]); R6 = group_rallies(t_, a_)
+    start, _ = warmup_cutoff(R6, None) if R6 else (0.0, None)
+    kind = suggest_mode(R6, start, meta["duration"])["suggested"] if R6 else "rallies"
+    if kind == "match": R = [r for r in R if r["t0"] >= start - 0.5]
     cands = rank(R, lb)
     T["rallies+rank"] = round(time.time() - t, 2)
     if not cands:
@@ -482,7 +493,7 @@ def run(video, out=None, sport="tennis", preset="social", style="vamos_clean_v1"
         T["motion (top-K, low-res)"] = round(time.time() - t, 1)
     for r in cands: r["cx_frac"] = focus_cx(r, focus)
     for r in cands: r.pop("maps", None)
-    result = dict(schema="vamos.highlights.v1", camera=camera if preset == "social" else "wide", video=video, out=out, sport=sport, preset=preset, focus=focus or "center",
+    result = dict(schema="vamos.highlights.v1", footage=("match (warm-up skipped from %.0f s)" % start) if kind == "match" else "practice / drills / partial", camera=camera if preset == "social" else "wide", video=video, out=out, sport=sport, preset=preset, focus=focus or "center",
                   duration_s=round(meta["duration"], 1), source=f"{meta['width']}x{meta['height']}@{meta['fps']:.0f}",
                   hits=n_hits, rallies=len(cands), motion_checked=n_checked, dropped_idle=n_drop,
                   ranked=[dict(start_s=round(r["t0"], 1), end_s=round(r["t1"], 1), hits=r["hits"], score=r["rank_score"],
