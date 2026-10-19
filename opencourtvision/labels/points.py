@@ -11,7 +11,7 @@ from them by the rules (plus user server overrides) and re-checked here by `veri
 import json
 from dataclasses import dataclass, field, replace
 
-from ..scoring.formats import get_format
+from ..scoring.formats import format_from_settings
 from ..scoring.rules import Obs, PointEvidence, advance, initial_state, score_call, serve_side
 
 SCHEMA = "ocv.point_labels.v1"
@@ -50,7 +50,7 @@ class PointLabels:
 
     @property
     def fmt(self):
-        return get_format(self.match.get("sport", "tennis"), self.match.get("preset", "advantage"))
+        return format_from_settings({"preset": "advantage", **self.match})
 
     @property
     def complete(self):

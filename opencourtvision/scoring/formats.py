@@ -114,11 +114,64 @@ def get_format(sport, preset=None):
     return PRESETS[sport][p]
 
 
-def match_format(sport, preset=None, callouts=None):
-    """Per-match scoring format. preset (user setting) > padel rule detected from spoken calls > sport default.
-    callouts: iterable of transcribed call texts (or dicts with "text"). -> (ScoringFormat, how: 'setting'|'callouts'|'default')."""
-    if preset:
-        return get_format(sport, preset), "setting"
+TIEBREAK_OPTIONS = ("standard", "super_tiebreak", "none")
+
+
+def with_options(fmt, deuce_rule=None, tiebreak=None):
+    """Per-match overrides on a games_sets format (the app's match setting, read by the labeller and by both scorers).
+    deuce_rule: advantage | golden_point | star_point. tiebreak: "standard" (7-point tiebreak at 6-6 in every set),
+    "super_tiebreak" (standard tiebreaks, and a 10-point match tiebreak instead of the deciding set) or "none" (no
+    tiebreaks: every set, the deciding one included, is won by two games)."""
+    if fmt.system != "games_sets":
+        if deuce_rule or tiebreak:
+            raise ValueError(f"deuce/tiebreak options apply to tennis and padel, not {fmt.sport} ({fmt.system})")
+        return fmt
+    kw = {}
+    if deuce_rule:
+        if deuce_rule not in PADEL_DEUCE_RULES:
+            raise ValueError(f"unknown deuce rule {deuce_rule!r}; choose from {', '.join(PADEL_DEUCE_RULES)}")
+        kw.update(deuce_rule=deuce_rule, deciding_point_chooser=None if deuce_rule == "advantage" else "receiver")
+    if tiebreak:
+        if tiebreak not in TIEBREAK_OPTIONS:
+            raise ValueError(f"unknown tiebreak option {tiebreak!r}; choose from {', '.join(TIEBREAK_OPTIONS)}")
+        kw.update({"standard": dict(tiebreak_at=fmt.games_per_set, tiebreak_to=7, final_set="set"),
+                   "super_tiebreak": dict(tiebreak_at=fmt.games_per_set, tiebreak_to=7, final_set="match_tiebreak_10"),
+                   "none": dict(tiebreak_at=None, final_set="advantage_set")}[tiebreak])
+    if not kw:
+        return fmt
+    out = replace(fmt, **kw)
+    return replace(out, preset=f"{fmt.preset}+{format_options(out)['deuce_rule']}/{format_options(out)['tiebreak']}")
+
+
+def format_options(fmt):
+    """The two per-match options of a games_sets format: {"deuce_rule", "tiebreak"} (None for pickleball)."""
+    if fmt.system != "games_sets":
+        return None
+    tb = "none" if fmt.tiebreak_at is None else "super_tiebreak" if fmt.final_set == "match_tiebreak_10" else "standard"
+    return {"deuce_rule": fmt.deuce_rule, "tiebreak": tb}
+
+
+def format_from_settings(match):
+    """ScoringFormat from a stored match-settings dict (labels file `match`, app match setting):
+    {"sport", "preset", "format": {"deuce_rule", "tiebreak"}}. Older label files without "format" keep their preset;
+    a tennis "no_ad" preset is golden point."""
+    sport = (match.get("sport") or "tennis").lower()
+    preset = match.get("preset")
+    if preset and preset not in PRESETS.get(sport, {}):
+        preset = {"golden_point": "no_ad" if sport == "tennis" else "golden_point", "no_ad": "golden_point",
+                  "star_point": "fip_star_point"}.get(preset, preset)
+        if preset not in PRESETS.get(sport, {}):
+            preset = None
+    opts = match.get("format") or {}
+    return with_options(get_format(sport, preset), opts.get("deuce_rule"), opts.get("tiebreak"))
+
+
+def match_format(sport, preset=None, callouts=None, deuce_rule=None, tiebreak=None):
+    """Per-match scoring format. preset / explicit options (user setting) > padel rule detected from spoken calls >
+    sport default. deuce_rule / tiebreak (see with_options) override the preset's. callouts: iterable of transcribed
+    call texts (or dicts with "text"). -> (ScoringFormat, how: 'setting'|'callouts'|'default')."""
+    if preset or deuce_rule or tiebreak:
+        return with_options(get_format(sport, preset), deuce_rule, tiebreak), "setting"
     if sport.lower() == "padel" and callouts is not None:
         from .callouts import detect_deuce_rule
         rule = detect_deuce_rule(list(callouts))
