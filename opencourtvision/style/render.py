@@ -129,7 +129,7 @@ def render_clip(src, clip, preset, aspect, work, SW=3840, SH=2160, fps=30, hwacc
     # speed parts (slow-mo with cosine-sampled steps already in the plan)
     parts = clip["parts"]
     n = len(parts)
-    fc = [f"[0:v]fps={fps},{reframe}{(',' + grade) if grade else ''},split={n}"  # fps first: drop frames before the 4K crop
+    fc = [f"[0:v]fps={fps},format=yuv420p,{reframe}{(',' + grade) if grade else ''},split={n}"  # fps first: drop frames before the 4K crop
           + "".join(f"[vs{i}]" for i in range(n)),
           f"[0:a]aresample=48000,asplit={n}" + "".join(f"[as{i}]" for i in range(n))]
     cat = ""
@@ -186,16 +186,18 @@ def render_broadcast_clip(src, clip, preset, aspect, work, SW=3840, SH=2160, fps
         if t1 - t0 < 0.05: continue
         out = os.path.join(work, f"seg_{clip['id']}_{k}.mov")
         if s["kind"] == "wide":
-            fc = f"[0:v]fps={fps},{_reframe_filter('16:9', ow, oh, SW, SH)}{g}[v]"
+            fc = f"[0:v]fps={fps},format=yuv420p,{_reframe_filter('16:9', ow, oh, SW, SH)}{g}[v]"
         elif s["kind"] == "follow":
             path = s["path"]; n = len(path)
             cr = crop_render(path - s["cw"] / 2, np.zeros(n), np.full(n, s["cw"]), np.full(n, SH), SW, SH, ow, oh)
             cmd = os.path.join(work, f"seg_{clip['id']}_{k}.cmd")
             open(cmd, "w").write("\n".join(crop_render_cmds(cr, fps)))
-            fc = crop_render_head(cr, cmd, SH, fps, 1, ow, oh).replace("[0:v]", f"[0:v]fps={fps},", 1) + f"[vh];[vh]null{g}[v]"
+            fc = crop_render_head(cr, cmd, SH, fps, 1, ow, oh).replace("[0:v]", f"[0:v]fps={fps},format=yuv420p,", 1) + f"[vh];[vh]null{g}[v]"
         else:
-            x, y, w, h = s["window"]
-            fc = f"[0:v]fps={fps},crop={w}:{h}:{x}:{y},scale={ow}:{oh}:flags=lanczos,setsar=1{g}"
+            # v4.9 fix: hardware-decoded frames arrive as semi-planar NV12, where an odd crop offset swaps U and V (the
+            # clay court turned blue in reaction shots). Convert to planar yuv420p first and keep the window even.
+            x, y, w, h = (int(v) // 2 * 2 for v in s["window"])
+            fc = f"[0:v]fps={fps},format=yuv420p,crop={w}:{h}:{x}:{y},scale={ow}:{oh}:flags=lanczos,setsar=1{g}"
             if s["kind"] == "replay":
                 tag = f"drawtext={'fontfile=' + fh + ':' if fh else ''}text='REPLAY':fontsize={40 if aspect == '9:16' else 34}:" \
                       f"fontcolor=0x{preset['palette']['chalk'].lstrip('#').upper()}:x={60 if aspect == '16:9' else 64}:" \

@@ -126,3 +126,33 @@ def test_broadcast_916_follow_respects_pan_caps():
     for mode, cap in (("fast_pan", CAMERA["pan_fast_flight"]), ("off", CAMERA["pan_fast"])):
         g = broadcast_plan(c, _motion(10, 31), "9:16", 3840, 2160, 30, camera_cfg=dict(CAMERA, long_shot_mode=mode))[0]
         assert np.abs(np.diff(g["path"])).max() * 30 / g["cw"] <= cap + 1e-6 and not g["long_shot"].get("cuts")
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg")
+def test_crop_chains_keep_colour_on_nv12_hw_frames(tmp_path, monkeypatch):
+    """v4.9 regression (Antony's oct17 9:16 reel had a blue clay court on ~1/3 of frames): VideoToolbox decodes to
+    semi-planar NV12; a crop at an odd x offset there swaps U and V. Every crop chain must go planar first."""
+    import subprocess
+
+    from opencourtvision.style import render as R
+    from opencourtvision.style.preset import load
+    seen = []; real_run = subprocess.run
+    monkeypatch.setattr(R.subprocess, "run", lambda cmd, **k: seen.append(cmd))
+    path = np.linspace(1001.0, 2203.0, 15)                          # odd crop offsets
+    clip = dict(id=1, framing=[dict(kind="follow", t0=0.0, t1=0.5, path=path, cw=1215),
+                               dict(kind="reaction", t0=0.5, t1=1.0, window=(1001, 675, 607, 1081))])
+    R.render_broadcast_clip("in.mov", clip, load("vamos_clean_v1"), "9:16", str(tmp_path), fps=30)
+    fcs = [c[c.index("-filter_complex") + 1] for c in seen if "-filter_complex" in c]
+    assert len(fcs) == 2
+    src = tmp_path / "orange.mov"
+    real_run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "color=c=0xD9754C:s=3840x2160:r=30:d=1",
+                    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "1", "-c:v", "libx264", "-preset", "ultrafast",
+                    "-pix_fmt", "yuv420p", "-c:a", "aac", str(src)], check=True)
+    for k, fc in enumerate(fcs):
+        fc = fc.split(";[0:a]")[0].replace("[0:v]", "[0:v]format=nv12,", 1)            # what the hardware decoder hands the graph
+        out = tmp_path / f"o{k}.rgb"
+        real_run(["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-i", str(src), "-filter_complex", fc,
+                  "-map", "[v]", "-frames:v", "1", "-an", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "8x8", str(out)],
+                 check=True, cwd=str(tmp_path))
+        rgb = np.frombuffer(out.read_bytes(), np.uint8).reshape(-1, 3).astype(int).mean(0)
+        assert rgb[0] > rgb[2] + 40, (k, rgb)                       # still clay (red > blue), not swapped
