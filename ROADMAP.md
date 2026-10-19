@@ -23,16 +23,19 @@
 
 > "you should be able to identify in such a way where commonalities can rule out different players' outfits and physical features to identify who's who. and also have a way to follow the ball efficiently. it's a yellow ball that is the same size"
 
-Apache-2.0/MIT code only (no BoxMOT, no Ultralytics). **Status (Oct 2026):** part 2 (ball) is built as ball engine v2
+Licence limits are lifted for development; every non-MIT/Apache item is logged for Legal in engineering notes §8. **Status (Oct 2026):** part 2 (ball) is built as ball engine v2
 (`opencourtvision/ball/`, branch `feature/engine-v2`): colour + motion candidates, size gate, ROI/Kalman search,
 TrackNetV3 re-acquire, audio-contact fusion and a live-ball filter, with proxy metrics in `ocv-bench-ball`. The
-acceptance metrics below still need labelled ball frames (`ocv-label-ball`). Part 1 (who's who) is next.
+acceptance metrics below still need labelled ball frames (`ocv-label-ball`). Part 1 (who's who) is built as the player-ID tracker (`opencourtvision/players/`, branch `feature/player-id`, see
+`docs/player_id.md`): 2-tap labelling with deduction of all four, court + motion + rules + colour + OSNet re-ID cascade,
+learned metric head / in-play / pose-role models ablated against the hand cues. Measured on 17 Oct against proxy
+truth only (no hand ID labels yet).
 
 **1. Who's who in doubles**
 
 | Item | Approach | Acceptance metric |
 |---|---|---|
-| Player tagging at setup (v3.7, N5) | At setup the user taps each player once on a frame (one tap per player; who is me / partner / opponents). No appearance auto-clustering into identities. After tagging, an appearance descriptor of each *tagged* box (clothing CIELAB histogram, bbox aspect) is used only for frame-to-frame continuity (flag for counsel) | Tagging ≤ 10 s for 4 players; continuity ID ≥ 0.95 of player-frames on 3 matches |
+| Player tagging at setup (v3.7, N5) | At setup the user taps two players (one per team); partner and the second opponent are deduced (`deduce_ids`), with a 1/0-tap fallback. No appearance auto-clustering into identities. After tagging, an appearance descriptor of each *tagged* box (clothing CIELAB histogram, bbox aspect) is used only for frame-to-frame continuity (flag for counsel) | Tagging ≤ 10 s for 4 players; continuity ID ≥ 0.95 of player-frames on 3 matches |
 | Assignment | Hungarian algorithm per frame on cost = appearance distance + motion gate (Kalman-predicted court position; infeasible jumps get infinite cost) | ID accuracy ≥ 0.95 of player-frames over a rally (M2 target); ID switches ≤ 1 per 10 points |
 | Rule constraints | Teammates stay on the same side between changeovers; sides swap after odd games; doubles serve rotation fixed for the set; receiver on deuce/ad side by score. Used as hard gates on assignment and to fix it after the fact | Server identity accuracy ≥ 0.98 per point; zero assignments that break a side or rotation rule |
 | Re-ID after occlusion / net crossings | Hold the track as "lost", re-match on appearance + rules when it reappears; carry `id_uncertain` flag with a calibrated score. Uncertain IDs never feed captions (verify gate) | Re-ID correct ≥ 0.95 after occlusions; flagged-uncertain IDs are wrong ≥ 5× more often than unflagged (flag is informative) |
@@ -60,7 +63,8 @@ acceptance metrics below still need labelled ball frames (`ocv-label-ball`). Par
 - Ball engine v2 exists but is only proxy-benchmarked (no labelled ball frames yet); its TrackNetV3 weights are the
   upstream badminton checkpoints (not fine-tuned on tennis); thresholds are first guesses; contacts are audio-only
   until player boxes exist. The reel still uses the old HSV tracker.
-- Pose tracks one player per run, and forehand/backhand assumes the near-end player. 4-player tracking does not exist yet.
+- Pose tracks one player per run, and forehand/backhand assumes the near-end player. 4-player ID tracking exists (`opencourtvision/players/`) but is not wired into pose or the reel, is measured only
+  against proxy truth, and the 2-tap UI in the app is not built (backend `deduce_ids` only).
 - Detection recall drops sharply in noisy audio, and the standalone match-start estimator fires early.
 - Direction, formation, outcome and in/out are schema and eval only. No predictor exists for them yet.
 - `pipeline.py` still uses its own per-file caches. Moving it onto `StageCache` is pending.
