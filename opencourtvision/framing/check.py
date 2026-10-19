@@ -28,7 +28,10 @@ CHECK = dict(
     WINDOW=20,              # live: frames in the team-presence window (2 s at 10 Hz)
     PRESENT_MIN=0.3,        # live: a side is present if it shows enough players in >= 30% of the window
     DEBOUNCE=3,             # live: a warning must hold this many consecutive checks before it is shown
-    ORB_MAX_SIDE=640,       # drift estimate runs on frames downscaled to this
+    TEAM_MIN=1,             # a team is missing when fewer than this many of its players are seen (1 = nobody on that side)
+    HALF_VISIBLE_MIN=0.5,   # a half that is mostly out of frame is reported as court_cut_off, not as a missing team
+    MOTION="homography",    # drift model: "homography" (ORB + RANSAC 8-dof, sees pitch/yaw) or "similarity" (ball.geometry)
+    ORB_N=1500, MIN_INLIERS=25,
 )
 VERDICTS = ("camera_moved", "court_cut_off", "too_low_or_tilted", "far_team_missing", "near_team_missing", "ok")
 CORNERS = dict(near_left=(0.0, 0.0), near_right=(COURT_W, 0.0), far_right=(COURT_W, COURT_L), far_left=(0.0, COURT_L))
@@ -184,18 +187,39 @@ class FramingChecker:
         self.hist = deque(maxlen=self.p["WINDOW"]); self.streak = {}
 
     def lock(self, ref_gray, H):
-        self.H_lock = normalise_H(H); self.ref = _to_bgr(ref_gray); self.hist.clear(); self.streak = {}
+        self.H_lock = normalise_H(H); self.ref = None if ref_gray is None else _to_bgr(ref_gray)
+        self._ref_feat = None; self.hist.clear(); self.streak = {}
         return self
 
     def estimate_H(self, gray, boxes=None):
-        """Current court fit: ORB similarity transfer from the locked frame (players masked). None if not reliable."""
-        from ..ball.geometry import transfer_homography
+        """Current court fit from the locked frame (players masked so moving people do not vote). None if not reliable."""
         img = _to_bgr(gray)
         mask = np.full(img.shape[:2], 255, np.uint8)
         for b in _boxes(boxes):
             x0, y0, x1, y1 = (int(round(v)) for v in b[:4]); mask[max(0, y0 - 4):y1 + 4, max(0, x0 - 4):x1 + 4] = 0
-        H, info = transfer_homography(self.ref, img, self.H_lock, mask=mask, min_inliers=25)
-        return H, info
+        if self.p["MOTION"] == "similarity":
+            from ..ball.geometry import transfer_homography
+            return transfer_homography(self.ref, img, self.H_lock, mask=mask, min_inliers=self.p["MIN_INLIERS"])
+        return self._orb_homography(img, mask)
+
+    def _orb_homography(self, img, mask):
+        import cv2
+        if getattr(self, "_ref_feat", None) is None:
+            orb = cv2.ORB_create(self.p["ORB_N"])
+            g1 = cv2.cvtColor(self.ref, cv2.COLOR_BGR2GRAY)
+            self._orb = orb; self._ref_feat = orb.detectAndCompute(g1, None)
+        k1, d1 = self._ref_feat
+        g2 = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
+        k2, d2 = self._orb.detectAndCompute(g2, mask)
+        if d1 is None or d2 is None or len(k1) < 10 or len(k2) < 10: return None, dict(inliers=0)
+        m = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=2)
+        good = [a for a, *b in m if b and a.distance < 0.75 * b[0].distance]
+        if len(good) < self.p["MIN_INLIERS"]: return None, dict(inliers=0, matches=len(good))
+        p1 = np.float32([k1[a.queryIdx].pt for a in good]); p2 = np.float32([k2[a.trainIdx].pt for a in good])
+        G, inl = cv2.findHomography(p1, p2, cv2.RANSAC, 3.0)
+        n = int(inl.sum()) if inl is not None else 0
+        if G is None or n < self.p["MIN_INLIERS"]: return None, dict(inliers=n, matches=len(good))
+        return G @ self.H_lock, dict(inliers=n, matches=len(good))
 
     def check(self, gray, boxes=None, live=True, track=True):
         p = self.p; diag = float(np.hypot(*self.size))
@@ -209,14 +233,18 @@ class FramingChecker:
         warns, cut, info = geometry_warnings(H, self.size, p)
         counts = players_by_side(H, boxes, p)
         self.hist.append(counts)
+        need = min(self.pps, p["TEAM_MIN"])
         if live and len(self.hist) >= 3:
-            pres = {s: np.mean([c[s] >= self.pps for c in self.hist]) for s in ("far", "near")}
+            pres = {s: np.mean([c[s] >= need for c in self.hist]) for s in ("far", "near")}
             far_missing, near_missing = pres["far"] < p["PRESENT_MIN"], pres["near"] < p["PRESENT_MIN"]
         else:
-            far_missing, near_missing = counts["far"] < self.pps, counts["near"] < self.pps
-        # a side that is cut off already explains missing players: report the cause, not both
-        if far_missing and "far_baseline" not in cut["sides"]: warns.append("far_team_missing")
-        if near_missing and "near_baseline" not in cut["sides"]: warns.append("near_team_missing")
+            far_missing, near_missing = counts["far"] < need, counts["near"] < need
+        # a half that is mostly out of frame already explains missing players: report the cause, not both
+        from ..robust.framing import side_visible_fraction
+        vis = {s: side_visible_fraction(H, self.size, s) for s in ("far", "near")}
+        info["half_visible"] = {k: round(v, 3) for k, v in vis.items()}
+        if far_missing and vis["far"] >= p["HALF_VISIBLE_MIN"]: warns.append("far_team_missing")
+        if near_missing and vis["near"] >= p["HALF_VISIBLE_MIN"]: warns.append("near_team_missing")
         if moved: warns.insert(0, "camera_moved")
         warns = [v for v in VERDICTS if v in warns]
         for v in VERDICTS[:-1]:

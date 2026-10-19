@@ -67,6 +67,9 @@ def warp_matrix(kind, size, mag, rng):
     if kind == "zoom":
         k = 1.0 + mag * 0.5; ox, oy = rng.uniform(-0.15, 0.15) * W, rng.uniform(-0.15, 0.15) * Hh
         return T(cx + ox, cy + oy) @ np.diag([k, k, 1.0]) @ T(-cx - ox, -cy - oy)
+    if kind == "zoom_out":                                    # wider view (phone moved back / 0.5x): whole court in frame
+        k = 1.0 - mag * 0.45
+        return T(cx, cy) @ np.diag([k, k, 1.0]) @ T(-cx, -cy)
     if kind == "tilt":                                        # pitch approximated by a vertical shift (small angles)
         return T(0, sgn() * mag * 0.3 * Hh)
     if kind == "squash":                                      # lower phone ~ stronger foreshortening of the far half

@@ -10,8 +10,7 @@ camera move, is the phone too low or tilted? -> per-frame verdict + one guidance
 Inputs are a small gray frame (any size; 640x360 is plenty) and person boxes from any detector (Apple Vision human
 rectangles on iPhone; YOLO / RF-DETR on the Mac). The checker itself is numpy + OpenCV ORB: no model, no faces.
 """
-from .check import (CHECK, VERDICTS, FramingChecker, Verdict, court_corners_px, drift_px, geometry_warnings, horizon_roll_deg,
-                    normalise_H, players_by_side)
+from .check import CHECK, VERDICTS, FramingChecker, Verdict, court_corners_px, drift_px, geometry_warnings, horizon_roll_deg, normalise_H, players_by_side
 
 __all__ = ["FramingChecker", "Verdict", "VERDICTS", "CHECK", "geometry_warnings", "players_by_side", "drift_px", "horizon_roll_deg",
            "court_corners_px", "normalise_H"]
