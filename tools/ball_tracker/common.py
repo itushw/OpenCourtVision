@@ -42,6 +42,16 @@ def h_court2img(H_img2court, src_w, dst_w=AW):
     return np.diag([s, s, 1.0]) @ np.linalg.inv(np.asarray(H_img2court, float))
 
 
+def override_courts(courts_by_view, path):
+    """courts_by_view with the manual court-setup fits in JSON `path` ({view, H_img2court} or a list) swapped in."""
+    cbv = [dict(c) for c in courts_by_view]
+    if path:
+        ov = json.load(open(path))
+        for o in ov if isinstance(ov, list) else [ov]:
+            cbv[o["view"]].update(H_img2court=o["H_img2court"], detected=True, manual=True)
+    return cbv
+
+
 def view_at(courts_by_view, t):
     v = [c for c in courts_by_view if c["t0"] <= t < c["t1"]] or courts_by_view[-1:]
     return v[0] if v else None

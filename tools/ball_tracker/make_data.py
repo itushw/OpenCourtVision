@@ -63,6 +63,8 @@ def main():
     ap.add_argument("--cc_max_videos", type=int, default=0)
     ap.add_argument("--heldout_from", type=int, default=51, help="17 Oct point_no >= this is held out")
     ap.add_argument("--limit17", type=int, default=0, help="smoke test: at most N 17 Oct points per split")
+    ap.add_argument("--court_override", help="manual court-setup JSON (e.g. tests/fixtures/court_17oct_view0_manual.json); "
+                    "the stored 17 Oct view-0 court is oversized, so pass this when building the 17 Oct clips")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     os.makedirs(os.path.join(a.out, "clips"), exist_ok=True)
@@ -80,6 +82,7 @@ def main():
     # ---------------- 17 Oct
     L = json.load(open(a.labels17))["points"]
     PL = json.load(open(a.prelabels17))
+    PL["courts_by_view"] = C.override_courts(PL["courts_by_view"], a.court_override)
     SW = int(PL.get("width", 3840))
     hits_all = sorted(c["t"] for r in PL["rallies"] for c in r["contacts"])
     taken = {"train": 0, "heldout": 0}
