@@ -129,7 +129,8 @@ def render_clip(src, clip, preset, aspect, work, SW=3840, SH=2160, fps=30, hwacc
     # speed parts (slow-mo with cosine-sampled steps already in the plan)
     parts = clip["parts"]
     n = len(parts)
-    fc = [f"[0:v]{reframe}{(',' + grade) if grade else ''},fps={fps},split={n}" + "".join(f"[vs{i}]" for i in range(n)),
+    fc = [f"[0:v]fps={fps},{reframe}{(',' + grade) if grade else ''},split={n}"  # fps first: drop frames before the 4K crop
+          + "".join(f"[vs{i}]" for i in range(n)),
           f"[0:a]aresample=48000,asplit={n}" + "".join(f"[as{i}]" for i in range(n))]
     cat = ""
     for i, (t0, t1, sp) in enumerate(parts):
@@ -157,6 +158,12 @@ def render_clip(src, clip, preset, aspect, work, SW=3840, SH=2160, fps=30, hwacc
     return out
 
 
+def _final_enc():
+    """Final overlay pass encoder: VideoToolbox on macOS (hardware, ~5x faster than libx264 on a busy Mac), x264 elsewhere."""
+    if is_macos(): return ["-c:v", "h264_videotoolbox", "-b:v", "12M"]
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"]
+
+
 def _enc():
     if is_macos():
         return ["-c:v", "h264_videotoolbox", "-b:v", "8M"], ["-hwaccel", "videotoolbox"]
@@ -179,16 +186,16 @@ def render_broadcast_clip(src, clip, preset, aspect, work, SW=3840, SH=2160, fps
         if t1 - t0 < 0.05: continue
         out = os.path.join(work, f"seg_{clip['id']}_{k}.mov")
         if s["kind"] == "wide":
-            fc = f"[0:v]{_reframe_filter('16:9', ow, oh, SW, SH)}{g},fps={fps}[v]"
+            fc = f"[0:v]fps={fps},{_reframe_filter('16:9', ow, oh, SW, SH)}{g}[v]"
         elif s["kind"] == "follow":
             path = s["path"]; n = len(path)
             cr = crop_render(path - s["cw"] / 2, np.zeros(n), np.full(n, s["cw"]), np.full(n, SH), SW, SH, ow, oh)
             cmd = os.path.join(work, f"seg_{clip['id']}_{k}.cmd")
             open(cmd, "w").write("\n".join(crop_render_cmds(cr, fps)))
-            fc = crop_render_head(cr, cmd, SH, fps, 1, ow, oh) + f"[vh];[vh]null{g}[v]"
+            fc = crop_render_head(cr, cmd, SH, fps, 1, ow, oh).replace("[0:v]", f"[0:v]fps={fps},", 1) + f"[vh];[vh]null{g}[v]"
         else:
             x, y, w, h = s["window"]
-            fc = f"[0:v]crop={w}:{h}:{x}:{y},scale={ow}:{oh}:flags=lanczos,setsar=1{g},fps={fps}"
+            fc = f"[0:v]fps={fps},crop={w}:{h}:{x}:{y},scale={ow}:{oh}:flags=lanczos,setsar=1{g}"
             if s["kind"] == "replay":
                 tag = f"drawtext={'fontfile=' + fh + ':' if fh else ''}text='REPLAY':fontsize={40 if aspect == '9:16' else 34}:" \
                       f"fontcolor=0x{preset['palette']['chalk'].lstrip('#').upper()}:x={60 if aspect == '16:9' else 64}:" \
@@ -263,7 +270,7 @@ def render_reel(src, plan, preset, out_path, work=None, SW=3840, SH=2160, fps=30
     af = "loudnorm=I=-14:TP=-1.0:LRA=11" if plan["aspect"] == "9:16" else "loudnorm=I=-16:TP=-1.0:LRA=11"
     cmd = [ffmpeg_bin(), "-nostdin", "-loglevel", "error", "-y", "-i", bare,
            "-vf", vchain, "-af", af,
-           "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+           *_final_enc(), "-pix_fmt", "yuv420p",
            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out_path]
     # logo as second input if present
     logo = plan.get("_logo") or asset(preset, preset.get("assets", {}).get("logo_c", ""))
@@ -276,7 +283,7 @@ def render_reel(src, plan, preset, out_path, work=None, SW=3840, SH=2160, fps=30
                f"[0:v]{vchain}[base];[1:v]scale={lw}:-1[lg];"
                f"[base][lg]overlay=(W-w)/2:H-h-{int(oh * 0.08)}:enable='between(t,{t0:.3f},{t1:.3f})'[vout]",
                "-map", "[vout]", "-map", "0:a", "-af", af,
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+               *_final_enc(), "-pix_fmt", "yuv420p",
                "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out_path]
     subprocess.run(cmd, check=True)
     return dict(out=out_path, duration_s=plan["duration_s"], slow_mo_count=plan["slow_mo_count"],

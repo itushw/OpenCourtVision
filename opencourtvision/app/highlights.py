@@ -38,7 +38,7 @@ from ..ffmpeg import ffmpeg_bin, ffprobe_bin, is_macos
 SPORT = {  # max gap between hits inside one rally (s); padel rallies have wall bounces and slower lobs
     "tennis": dict(gap=4.0), "padel": dict(gap=4.5), "pickleball": dict(gap=3.5)}
 HL = dict(min_hits=3, split_over_s=35.0, piece_s=18.0, pre=3.5, post=2.5, reel_s=60.0, reel_clips=8, social_max_rally_s=22.0, n_clips=10,
-          motion_topk=24, motion_fps=3, motion_w=128, motion_h=72, idle_ratio=0.30, serve_reset_s=6.0,
+          motion_topk=14, motion_fps=3, motion_w=128, motion_h=72, idle_ratio=0.30, serve_reset_s=6.0,
           fast_gap_s=0.95, recruit_min_s=180.0, recruit_target_s=240.0, recruit_max_s=300.0)
 
 
@@ -150,24 +150,40 @@ def _longest_run(mask):
 
 
 # ---------------------------------------------------------------- 3. motion (low-res, top-K windows only)
-def _decode_gray(video, a, b, fps=HL["motion_fps"], w=HL["motion_w"], h=HL["motion_h"]):
-    if is_macos():
-        vf = f"fps={fps},scale_vt=w={w}:h={h},hwdownload,format=nv12,format=gray"
-        pre = ["-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld"]
-    else:
-        vf, pre = f"fps={fps},scale={w}:{h},format=gray", []
-    cmd = ["nice", "-n", "20", ffmpeg_bin(), "-nostdin", "-v", "error", *pre, "-ss", f"{max(0, a):.3f}", "-t",
-           f"{b - a:.3f}", "-i", video, "-an", "-vf", vf, "-f", "rawvideo", "-"]
-    raw = subprocess.run(cmd, capture_output=True).stdout
-    if not raw and pre:                                    # no VideoToolbox path for this file: CPU decode
-        cmd = ["nice", "-n", "20", ffmpeg_bin(), "-nostdin", "-v", "error", "-ss", f"{max(0, a):.3f}", "-t",
-               f"{b - a:.3f}", "-i", video, "-an", "-vf", f"fps={fps},scale={w}:{h},format=gray", "-f", "rawvideo", "-"]
+def keyframe_interval(video, at=None, span=12.0):
+    """Mean keyframe spacing (s) over a short window (one cheap packet scan of `span` seconds)."""
+    iv = f"{at:.1f}%+{span:.0f}" if at else f"%+{span:.0f}"
+    out = subprocess.run([ffprobe_bin(), "-v", "error", "-read_intervals", iv, "-select_streams", "v", "-show_entries",
+                          "packet=flags", "-of", "csv=p=0", video], capture_output=True, text=True).stdout
+    k = sum(1 for line in out.splitlines() if "K" in line)
+    return span / k if k else 99.0
+
+
+def _decode_gray(video, a, b, fps=HL["motion_fps"], w=HL["motion_w"], h=HL["motion_h"], keyframes_only=False):
+    """-> (frames (n, h, w) float32, sample times). keyframes_only: decode only I-frames (a 4K HEVC phone/GoPro file
+    with ~1 s GOP: ~1 Hz samples at ~3x less decode work than a full decode)."""
+    nice = ["nice", "-n", "20", ffmpeg_bin(), "-nostdin", "-v", "error"]
+    seek = ["-ss", f"{max(0, a):.3f}", "-t", f"{b - a:.3f}"]
+    if keyframes_only:
+        cmd = [*nice, "-skip_frame", "nokey", *seek, "-i", video, "-an", "-vf", f"scale={w}:{h},format=gray",
+               "-fps_mode", "passthrough", "-f", "rawvideo", "-"]
         raw = subprocess.run(cmd, capture_output=True).stdout
+    else:
+        raw = b""
+        if is_macos():
+            raw = subprocess.run([*nice, "-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld", *seek, "-i", video,
+                                  "-an", "-vf", f"fps={fps},scale_vt=w={w}:h={h},hwdownload,format=nv12,format=gray",
+                                  "-f", "rawvideo", "-"], capture_output=True).stdout
+        if not raw:                                        # no VideoToolbox path for this file: CPU decode
+            raw = subprocess.run([*nice, *seek, "-i", video, "-an", "-vf", f"fps={fps},scale={w}:{h},format=gray",
+                                  "-f", "rawvideo", "-"], capture_output=True).stdout
     n = len(raw) // (w * h)
-    return np.frombuffer(raw[:n * w * h], np.uint8).reshape(n, h, w).astype(np.float32)
+    F = np.frombuffer(raw[:n * w * h], np.uint8).reshape(n, h, w).astype(np.float32)
+    ts = a + (np.arange(n) + 0.5) * (b - a) / max(1, n)
+    return F, ts
 
 
-def motion_stats(F, t_start=0.0, fps=HL["motion_fps"]):
+def motion_stats(F, ts=None):
     """Per window: activity (75th pct of the moving-cell share), motion centroid x (0-1) of the near (bottom) and far
     (top) halves, and per-sample energy maps + hot-spot x for the broadcast camera (reel/camera.py). Regional frame
     differences only; no person detection or tracking."""
@@ -183,7 +199,7 @@ def motion_stats(F, t_start=0.0, fps=HL["motion_fps"]):
     def cx(rows):
         e = E[:, rows, :].sum(axis=(0, 1))
         return float((e * xs).sum() / e.sum()) if e.sum() > 0 else 0.5
-    ts = t_start + (np.arange(len(D)) + 1.0) / fps
+    ts = (np.asarray(ts, float)[1:] if ts is not None and len(ts) == len(F) else np.arange(1, len(F), dtype=float))
     # hot spot per sample over a 3-sample window (smoother than one diff)
     hx = []
     for i in range(len(E)):
@@ -193,11 +209,13 @@ def motion_stats(F, t_start=0.0, fps=HL["motion_fps"]):
                 t=ts, x=np.array(hx), maps=E.astype(np.float16))
 
 
-def motion_pass(video, cands, topk=HL["motion_topk"], workers=3, duration=None):
+def motion_pass(video, cands, topk=HL["motion_topk"], workers=3, duration=None, meta=None):
     todo = cands[:topk]
+    heavy = bool(meta) and meta["width"] * meta["height"] * meta["fps"] > 1920 * 1080 * 60
+    kf = heavy and keyframe_interval(video, at=todo[0]["t0"] if todo else None) <= 1.2
     def one(r):
         a, b = _bounds(r, duration)
-        return motion_stats(_decode_gray(video, a, b), a)
+        return motion_stats(*_decode_gray(video, a, b, keyframes_only=kf))
     with ThreadPoolExecutor(workers) as ex:
         stats = list(ex.map(one, todo))
     for r, s in zip(todo, stats):
@@ -268,8 +286,9 @@ def render_social(video, meta, sel, out, work, preset_name, title, sport, aspect
     pts = to_points(sel, meta["duration"])
     cx = {p["id"]: p["cx_frac"] for p in pts}
     match = dict(sport=sport, format=None, format_name="highlights", teams=None, final=None, date_label=title)
-    res, fps = {}, int(min(30, max(24, round(meta["fps"]))))
-    for asp in aspects:
+    fps = int(min(30, max(24, round(meta["fps"]))))
+
+    def one(asp):
         t0 = time.time()
         plan = plan_reel(pts, preset, aspect=asp, match=match, max_points=HL["reel_clips"], max_s=HL["reel_s"],
                          keep_pct=0)
@@ -299,10 +318,14 @@ def render_social(video, meta, sel, out, work, preset_name, title, sport, aspect
             subprocess.run([ffmpeg_bin(), "-nostdin", "-v", "error", "-y", "-i", src, "-c", "copy", "-movflags",
                             "+faststart", dst], check=True)
             clips.append(dst)
-        res[asp] = dict(reel=path, duration_s=_dur(path) or r["duration_s"], n_clips=len(plan["clips"]), clips=clips, camera=camera,
+        res = dict(reel=path, duration_s=_dur(path) or r["duration_s"], n_clips=len(plan["clips"]), clips=clips, camera=camera,
                         replays=sum(1 for c in plan["clips"] for f in c.get("framing", ()) if f["kind"] == "replay"))
         timer[f"render {asp}"] = round(time.time() - t0, 1)
-    return res
+        return res
+
+    with ThreadPoolExecutor(len(aspects)) as ex:
+        out_ = list(ex.map(one, aspects))
+    return {a: r for a, r in zip(aspects, out_)}
 
 
 def _dur(path):
@@ -454,7 +477,7 @@ def run(video, out=None, sport="tennis", preset="social", style="vamos_clean_v1"
     want_cam = camera == "broadcast" and preset == "social" and fl.variant != "us"
     if use_motion or want_cam or (focus not in (None, "", "center", "centre")):
         t = time.time()
-        n_checked = motion_pass(video, cands, duration=meta["duration"])
+        n_checked = motion_pass(video, cands, duration=meta["duration"], meta=meta)
         if use_motion: cands, n_drop = live_gate(cands)
         T["motion (top-K, low-res)"] = round(time.time() - t, 1)
     for r in cands: r["cx_frac"] = focus_cx(r, focus)

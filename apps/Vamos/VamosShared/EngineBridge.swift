@@ -56,6 +56,18 @@ public struct EngineBridge {
 
     public func retrain(work: URL) throws -> [String: Any] { try run(["retrain", work.path]) }
 
+    /// One-click Highlights only: no scoring, no player ID. preset "social" (9:16 + 16:9 reel + clips) or "recruiting".
+    public func highlights(video: URL, out: URL, sport: String, preset: String, title: String? = nil,
+                           recruit: [String: String] = [:], mute: Bool = false) throws -> [String: Any] {
+        var args = ["highlights", video.path, "--out", out.path, "--sport", sport, "--preset", preset]
+        if let title, !title.isEmpty { args += ["--title", title] }
+        for (k, flag) in [("name", "--name"), ("class_year", "--class-year"), ("ranking", "--ranking"), ("contact", "--contact")] {
+            if let v = recruit[k], !v.isEmpty { args += [flag, v] }
+        }
+        if mute { args.append("--mute") }
+        return try run(args)
+    }
+
     public func setShare(work: URL, on: Bool) throws -> [String: Any] {
         try run(["share", work.path, on ? "--on" : "--off"])
     }
