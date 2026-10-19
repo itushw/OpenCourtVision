@@ -184,3 +184,16 @@ def test_music_defaults_to_platform_picker(preset, fmt):
     plan = plan_reel(pts, preset, match=dict(sport="tennis", format=fmt, teams=["A", "B"]))
     assert plan["music"] == "platform_sound_picker_at_share"
     assert preset["audio"]["bake_music"] is False
+
+
+# ---------------------------------------------------------------- v4.9 score toggle (Antony): confirmed / high-confidence only
+
+def test_score_toggle_and_confidence(preset, fmt):
+    pts = [_pt(i, 100 + i * 40, hits=5, state=_st(fmt), verified=(i < 2)) for i in range(5)]
+    pts[2]["state_conf"] = 0.95; pts[3]["state_conf"] = 0.6           # 4: unverified, no confidence
+    m = dict(sport="tennis", format=fmt, teams=("Us", "Them"), final=None)
+    plan = plan_reel(pts, preset, max_points=5, max_s=200, match=m)
+    shown = {b["point"] for b in plan["bugs"]}
+    assert shown == {p["id"] for p in pts if p["id"] in {c["id"] for c in plan["clips"]} and p["id"] in (0, 1, 2)}
+    off = plan_reel(pts, preset, max_points=5, max_s=200, match=m, show_score=False)
+    assert off["bugs"] == [] and off["outro"] is None

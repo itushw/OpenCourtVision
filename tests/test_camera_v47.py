@@ -53,7 +53,7 @@ def test_locked_wide_is_the_whole_frame_and_still():
 def test_l1_plan_holds_roles_server_caps_and_low_jerk():
     from opencourtvision.reel import ball
     boxes, bxy, bx, ct = _serve_clip()
-    gp = C.plan_clip_capped(boxes, bxy, bx, ct, 0.0, FPS, cfg=C.CAMERA, scale=S)
+    gp = C.plan_clip_capped(boxes, bxy, bx, ct, 0.0, FPS, cfg=dict(C.CAMERA, long_shot_mode="off"), scale=S)
     assert gp["planner"] == "l1_lp" and gp["feasible"] and gp["plan_s"] < 20
     n = len(boxes); x = _x(gp); y = np.zeros(n, int)
     assert C.role_clip_qa(gp["roles"], x, y, gp["cw"], gp["ch"], S, SW, FPS, 0.0)["pass"]
@@ -76,3 +76,44 @@ def test_rts_fills_gaps_and_smooths():
     z = np.r_[np.linspace(0, 100, 30), np.full(20, np.nan), np.linspace(167, 200, 10)]
     zs = C.rts_smooth(z + np.random.default_rng(0).normal(0, 3, len(z)), 30)
     assert np.isfinite(zs).all() and abs(zs[40] - 133) < 15
+
+
+def _modes():
+    boxes, bxy, bx, ct = _serve_clip()
+    out = {}
+    for m in ("off", "cut", "fast_pan"):
+        gp = C.plan_clip_capped(boxes, bxy, bx, ct, 0.0, FPS, cfg=dict(C.CAMERA, long_shot_mode=m), scale=S)
+        x = _x(gp); out[m] = (gp, x, C.landing_qa(gp["shots"], x, gp["cw"], S, SW, FPS, 0.0))
+    return boxes, out
+
+
+def test_v49_cut_mode_cuts_to_the_receiving_side_before_the_bounce():
+    boxes, out = _modes()
+    gp, x, lq = out["cut"]
+    assert gp["long_shot_mode"] == "cut" and gp["cuts"] and gp["long_shots"] >= 1
+    assert lq["pass"] and lq["shots"] >= 1
+    n = len(boxes)
+    assert C.role_clip_qa(gp["roles"], x, np.zeros(n, int), gp["cw"], gp["ch"], S, SW, FPS, 0.0)["pass"]
+    pq = C.preserve_qa(gp, x, np.zeros(n, int), gp["cw"], gp["ch"], S, FPS, 0.0)
+    assert pq["opening_has_server"] is True and pq["reversals"] == 0
+    assert C.jerk_p95_cuts(gp["cx"], SW, gp["cut_frames"])["px_per_frame3"] <= 0.05
+    k = gp["cut_frames"][0]; s = next(s for s in gp["shots"] if s.get("cut"))
+    assert s["i"] < k <= s["c0"]                                    # after the contact window, before the context window
+    v = np.abs(np.diff(gp["cx"])) * FPS / gp["cw"][1:]; v[[c - 1 for c in gp["cut_frames"]]] = 0
+    assert v.max() <= C.CAMERA["pan_fast"] + 1e-6                    # outside the cut, the normal caps hold
+
+
+def test_v49_fast_pan_lifts_caps_only_in_flight_and_never_cuts():
+    _, out = _modes()
+    gp, x, lq = out["fast_pan"]
+    assert not gp["cuts"] and lq["pass"]
+    v = np.abs(np.diff(gp["cx"])) * FPS / gp["cw"][1:]
+    assert v.max() <= C.CAMERA["pan_fast_flight"] + 1e-6
+    assert v[~gp["fast"][1:]].max() <= C.CAMERA["pan_fast"] + 1e-6   # outside flight the normal caps hold
+
+
+def test_landing_qa_wide_passes_and_reports_failures():
+    _, out = _modes()
+    gp = out["off"][0]
+    assert C.landing_qa(gp["shots"], np.zeros(len(gp["cx"]), int), gp["cw"], S, SW, FPS, 0.0, wide=True)["pass"]
+    assert not C.landing_qa(gp["shots"], np.zeros(len(gp["cx"]), int), gp["cw"], S, SW, FPS, 0.0)["pass"]

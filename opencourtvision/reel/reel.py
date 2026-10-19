@@ -208,7 +208,8 @@ def build(cfg, work, out=None, tracknet_dir=None):
                 q_ = camera.role_clip_qa(plan_["roles"], x_, y_, plan_["cw"], plan_["ch"], S, SW, FPS, a, cam, False)
                 return q_["contacts_hitter_clipped"] + q_["receptions_receiver_clipped"]
             gp = camera.plan_clip_capped(boxes, pos, bx, ct, a, FPS, SW, SH, cam, S, roles_qa=_clipped, fallback=fbm,
-                                         need_v=need, big_shots=big, punch_in=punch, sides=sides, kinds=kinds)
+                                         need_v=need, big_shots=big, punch_in=punch, sides=sides, kinds=kinds,
+                                         bounces=[e.t for e in events if e.type == "bounce" and a <= e.t <= b])
             hfrac, cw, ch, cx = gp["h"], gp["cw"], gp["ch"], gp["cx"]
             pp["fast"] = gp["fast"]
         else:                                                        # no verified contact: 303246d follower
@@ -240,6 +241,8 @@ def build(cfg, work, out=None, tracknet_dir=None):
         stats["ball_in_crop"] += int(inn.sum())
         cxs = x + cw / 2                                       # crop centre actually rendered (whole pixels): debug only
         jk, jk_r = ball.jerk_p95(cx, SW), ball.jerk_p95(cxs, SW)   # metric = float path before rounding
+        if gp is not None and gp.get("cut_frames"):                # v4.9: per continuous shot (a hard cut is not a pan)
+            jk, jk_r = camera.jerk_p95_cuts(cx, SW, gp["cut_frames"]), camera.jerk_p95_cuts(cxs, SW, gp["cut_frames"])
         if jk: jerk_samples.append(np.abs(np.diff(cx, 3)))
         if jk_r: jerk_samples_r.append(np.abs(np.diff(cxs.astype(float), 3)))
         clipped = (y > top + 1) | (y + ch < bot - 1) if not np.isnan(top).all() else np.zeros(n, bool)
@@ -266,6 +269,11 @@ def build(cfg, work, out=None, tracknet_dir=None):
                                                       quick_reversals=len(gp["caps"][2])), infeasible=gp["infeasible"])
             for key in ("contacts_hitter_clipped", "contacts", "receptions_receiver_clipped", "receptions"):
                 stats[key] = stats.get(key, 0) + rq[key]
+            shots_ = gp.get("shots")
+            if shots_ is None: shots_ = camera.shot_context(gp["roles"], bxi, n, FPS, a, [e.t for e in events if e.type == "bounce" and a <= e.t <= b], cam, pos, S)
+            lq = camera.landing_qa(shots_, x, cw, S, SW, FPS, a, wide or gp.get("planner") == "locked_wide")
+            stats[name].update(landing=lq, long_shot_mode=gp.get("long_shot_mode"), cuts=gp.get("cuts", []),
+                               long_shots=gp.get("long_shots"))
             pq = camera.preserve_qa(gp, x, y, cw, ch, S, FPS, a, wide, cam)    # v4.6 pre-serve framing + source edge
             stats[name].update(preserve=pq, source_edge=gp["source_edge"])
             if gp.get("serve_i") is not None:                          # ball in crop before / from the serve

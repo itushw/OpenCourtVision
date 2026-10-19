@@ -49,6 +49,9 @@ final class AppModel: ObservableObject {
     @Published var rcRanking = ""
     @Published var rcContact = ""
     @Published var rcMute = false
+    @Published var hlScoreSocial = true          // score overlay per preset (shown only when confirmed / high-confidence)
+    @Published var hlScoreRecruit = false
+    @Published var hlLongShot = "cut"            // 9:16 long cross-court shots: cut to the receiving side | fast pan
     @Published var hlOut: URL?
     @Published var hlSummary: String?
 
@@ -133,10 +136,12 @@ final class AppModel: ObservableObject {
         let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
         let out = bridge.workRoot.appendingPathComponent("highlights/\(video.deletingPathExtension().lastPathComponent)-\(hlPreset)-\(stamp)")
         let sport = hlSport, preset = hlPreset, title = hlTitle, mute = rcMute
+        let score = preset == "social" ? hlScoreSocial : hlScoreRecruit, longShot = hlLongShot
         let rec = ["name": rcName, "class_year": rcClass, "ranking": rcRanking, "contact": rcContact]
         let started = Date()
         engine("Making highlights from \(video.lastPathComponent)…", reloadAfter: false, { b in
-            try b.highlights(video: video, out: out, sport: sport, preset: preset, title: title, recruit: rec, mute: mute)
+            try b.highlights(video: video, out: out, sport: sport, preset: preset, title: title, recruit: rec, mute: mute,
+                             score: score, longShot: longShot)
         }, then: { r in
             self.hlOut = out
             let ex = r["exports"] as? [String: Any] ?? [:]
@@ -308,6 +313,13 @@ struct HighlightsOnlyBox: View {
                 }
                 if m.hlPreset == "social" {
                     TextField("Title on the intro (optional, e.g. Genetes · Ibiza)", text: $m.hlTitle).frame(maxWidth: 420)
+                    HStack(spacing: 16) {
+                        Toggle("Show score", isOn: $m.hlScoreSocial)
+                            .help("Only when the score is confirmed or high-confidence; never guessed.")
+                        Picker("Long shots (9:16)", selection: $m.hlLongShot) {
+                            Text("Cut to receiver").tag("cut"); Text("Fast pan").tag("fast_pan")
+                        }.pickerStyle(.segmented).frame(maxWidth: 360)
+                    }
                     Text("9:16 + 16:9 reel and the best clips · broadcast camera: wide rally, reaction close-up.")
                         .font(.caption).foregroundStyle(.secondary)
                 } else {
@@ -319,6 +331,8 @@ struct HighlightsOnlyBox: View {
                     HStack {
                         TextField("Contact (email or phone)", text: $m.rcContact).frame(maxWidth: 320)
                         Toggle("Mute audio", isOn: $m.rcMute)
+                        Toggle("Show score", isOn: $m.hlScoreRecruit)
+                            .help("Only when the score is confirmed or high-confidence; never guessed.")
                     }
                     Text("3–5 min 16:9 cut for college coaches: title card, serves, net play, best points. No music.")
                         .font(.caption).foregroundStyle(.secondary)

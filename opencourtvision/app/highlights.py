@@ -279,7 +279,8 @@ def to_points(sel, duration=None):
 
 
 # ---------------------------------------------------------------- 4a. social preset
-def render_social(video, meta, sel, out, work, preset_name, title, sport, aspects, timer, camera="broadcast", star=()):
+def render_social(video, meta, sel, out, work, preset_name, title, sport, aspects, timer, camera="broadcast", star=(),
+                  long_shot="cut", score=True):
     from ..style.plan import plan_reel
     from ..style.preset import load as load_preset
     from ..style.render import render_reel
@@ -292,10 +293,11 @@ def render_social(video, meta, sel, out, work, preset_name, title, sport, aspect
     def one(asp):
         t0 = time.time()
         plan = plan_reel(pts, preset, aspect=asp, match=match, max_points=HL["reel_clips"], max_s=HL["reel_s"],
-                         keep_pct=0)
+                         keep_pct=0, show_score=score)
         for c in plan["clips"]: c["cx_frac"] = cx.get(c["id"], 0.5)
         if camera == "broadcast":
-            from ..reel.camera import broadcast_check, broadcast_plan
+            from ..reel.camera import CAMERA, broadcast_check, broadcast_plan
+            ccfg = dict(CAMERA, long_shot_mode=long_shot)
             by = {p["id"]: p for p in pts}
             for c in plan["clips"]:
                 p = by[c["id"]]
@@ -303,7 +305,7 @@ def render_social(video, meta, sel, out, work, preset_name, title, sport, aspect
                 mo = dict(t=m["t"], x=m["x"], maps=m["maps"].astype(np.float32)) if m and m.get("t") is not None else None
                 c["starred"] = p["id"] in star
                 c["framing"] = broadcast_plan(dict(c, hits_t=p["hits_t"]), mo, asp, meta["width"], meta["height"], fps,
-                                              starred=c["starred"])
+                                              starred=c["starred"], camera_cfg=ccfg)
             broadcast_check(plan["clips"])
         tag = asp.replace(":", "x")
         path = os.path.join(out, f"reel_{tag}.mp4")
@@ -320,7 +322,10 @@ def render_social(video, meta, sel, out, work, preset_name, title, sport, aspect
                             "+faststart", dst], check=True)
             clips.append(dst)
         res = dict(reel=path, duration_s=_dur(path) or r["duration_s"], n_clips=len(plan["clips"]), clips=clips, camera=camera,
-                        replays=sum(1 for c in plan["clips"] for f in c.get("framing", ()) if f["kind"] == "replay"))
+                        replays=sum(1 for c in plan["clips"] for f in c.get("framing", ()) if f["kind"] == "replay"),
+                   long_shot_mode=long_shot if asp == "9:16" else None,
+                   cuts=sum(len(f.get("long_shot", {}).get("cuts", ())) for c in plan["clips"] for f in c.get("framing", ())),
+                   long_shots=sum(f.get("long_shot", {}).get("long_shots", 0) for c in plan["clips"] for f in c.get("framing", ())))
         timer[f"render {asp}"] = round(time.time() - t0, 1)
         return res
 
@@ -447,10 +452,14 @@ def render_recruiting(video, meta, secs, out, work, preset_name, profile, mute, 
 
 
 # ---------------------------------------------------------------- entry point
+SCORE_DEFAULT = dict(social=True, recruiting=False)   # score overlay per preset (shown only when confirmed / >= 0.9)
+
+
 def run(video, out=None, sport="tennis", preset="social", style="vamos_clean_v1", focus=None, title=None,
         aspects=("9:16", "16:9"), motion=True, region=None, profile=None, mute=False, work=None, camera="broadcast",
-        star=()):
+        star=(), long_shot="cut", score=None):
     from ..editloop.build import flags
+    if score is None: score = SCORE_DEFAULT.get(preset, False)          # per reel preset: social on, recruiting off
     t_all = time.time(); T = {}
     video = os.path.abspath(video)
     out = os.path.abspath(out or os.path.join(os.path.dirname(video), os.path.splitext(os.path.basename(video))[0] + "_highlights"))
@@ -493,7 +502,7 @@ def run(video, out=None, sport="tennis", preset="social", style="vamos_clean_v1"
         T["motion (top-K, low-res)"] = round(time.time() - t, 1)
     for r in cands: r["cx_frac"] = focus_cx(r, focus)
     for r in cands: r.pop("maps", None)
-    result = dict(schema="vamos.highlights.v1", footage=("match (warm-up skipped from %.0f s)" % start) if kind == "match" else "practice / drills / partial", camera=camera if preset == "social" else "wide", video=video, out=out, sport=sport, preset=preset, focus=focus or "center",
+    result = dict(schema="vamos.highlights.v1", footage=("match (warm-up skipped from %.0f s)" % start) if kind == "match" else "practice / drills / partial", camera=camera if preset == "social" else "wide", video=video, out=out, sport=sport, preset=preset, score_overlay=("on (confirmed or >= 90 % confidence only)" if score else "off"), focus=focus or "center",
                   duration_s=round(meta["duration"], 1), source=f"{meta['width']}x{meta['height']}@{meta['fps']:.0f}",
                   hits=n_hits, rallies=len(cands), motion_checked=n_checked, dropped_idle=n_drop,
                   ranked=[dict(start_s=round(r["t0"], 1), end_s=round(r["t1"], 1), hits=r["hits"], score=r["rank_score"],
@@ -505,7 +514,7 @@ def run(video, out=None, sport="tennis", preset="social", style="vamos_clean_v1"
         sel = pick(short if len(short) >= 4 else good, HL["n_clips"], 1e9, duration=meta["duration"])
         # star: 1-based ranks of the clips the user starred (R-SLOW: replays only on those, at most 2)
         result["exports"] = render_social(video, meta, sel, out, work, style, title, sport, aspects, T, camera=camera,
-                                          star=set(int(k) for k in star or ()))
+                                          star=set(int(k) for k in star or ()), long_shot=long_shot, score=score)
         poster = os.path.join(out, "poster_9x16.jpg")
         reel = result["exports"].get("9:16", next(iter(result["exports"].values())))["reel"]
         subprocess.run([ffmpeg_bin(), "-nostdin", "-v", "error", "-y", "-ss", "2.5", "-i", reel, "-frames:v", "1", "-q:v", "3",

@@ -119,6 +119,10 @@ def test_broadcast_916_follow_respects_pan_caps():
     from opencourtvision.reel.camera import CAMERA, broadcast_plan
     c = dict(id=1, a=10.0, b=30.5, first_hit=13.5, last_hit=28.0, hits_t=list(np.arange(13.5, 28.1, 1.2)))
     f = broadcast_plan(c, _motion(10, 31), "9:16", 3840, 2160, 30)[0]
-    assert f["kind"] == "follow"
+    assert f["kind"] == "follow" and f["long_shot"]["mode"] == "cut"
     v = np.abs(np.diff(f["path"])) * 30 / f["cw"]
+    for t in f["long_shot"]["cuts"]: v[int(round((t - c["a"]) * 30)) - 1] = 0     # a hard cut is not a pan
     assert v.max() <= CAMERA["pan_fast"] + 1e-6 and f["path"].std() > 1.0  # it moves, within the caps
+    for mode, cap in (("fast_pan", CAMERA["pan_fast_flight"]), ("off", CAMERA["pan_fast"])):
+        g = broadcast_plan(c, _motion(10, 31), "9:16", 3840, 2160, 30, camera_cfg=dict(CAMERA, long_shot_mode=mode))[0]
+        assert np.abs(np.diff(g["path"])).max() * 30 / g["cw"] <= cap + 1e-6 and not g["long_shot"].get("cuts")

@@ -52,6 +52,11 @@ def main(argv=None):
     p.add_argument("--mute", action="store_true", help="recruiting: silent audio track")
     p.add_argument("--camera", default="broadcast", choices=("broadcast", "static"),
                    help="social: broadcast grammar (wide rally, reaction close-up, starred replays) or a static crop")
+    p.add_argument("--score", choices=("on", "off"), default=None,
+                   help="score overlay on clips and reels (default per preset: social on, recruiting off); when on, a "
+                        "point's score shows only if it is confirmed or high-confidence")
+    p.add_argument("--long-shot", default="cut", choices=("cut", "fast_pan", "off"),
+                   help="9:16: long cross-court shot -> hard cut to the receiving side (default), fast in-flight pan, or off")
     p.add_argument("--star", default="", help="social: comma list of clip ranks you starred (slow-mo replay, max 2)")
 
     A = ap.parse_args(argv)
@@ -65,7 +70,8 @@ def main(argv=None):
             r = hl_mod.run(A.video, out=A.out, sport=A.sport, preset=A.preset, style=A.style, focus=A.focus, title=A.title,
                            aspects=tuple(A.aspect or ("9:16", "16:9")), motion=not A.no_motion, region=A.region, work=A.work,
                            profile=dict(name=A.name, class_year=A.class_year, ranking=A.ranking, contact=A.contact), mute=A.mute,
-                           camera=A.camera, star=[int(k) for k in A.star.split(",") if k.strip()])
+                           camera=A.camera, star=[int(k) for k in A.star.split(",") if k.strip()], long_shot=A.long_shot,
+                           score=None if A.score is None else A.score == "on")
         return _out(r)
     if A.cmd == "analyze":
         doc = analyze_mod.analyze(A.video, A.work, final=A.final, mode=A.mode, teams=A.teams,

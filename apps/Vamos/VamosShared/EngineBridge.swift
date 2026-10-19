@@ -58,13 +58,16 @@ public struct EngineBridge {
 
     /// One-click Highlights only: no scoring, no player ID. preset "social" (9:16 + 16:9 reel + clips) or "recruiting".
     public func highlights(video: URL, out: URL, sport: String, preset: String, title: String? = nil,
-                           recruit: [String: String] = [:], mute: Bool = false) throws -> [String: Any] {
+                           recruit: [String: String] = [:], mute: Bool = false, score: Bool? = nil,
+                           longShot: String = "cut") throws -> [String: Any] {
         var args = ["highlights", video.path, "--out", out.path, "--sport", sport, "--preset", preset]
         if let title, !title.isEmpty { args += ["--title", title] }
         for (k, flag) in [("name", "--name"), ("class_year", "--class-year"), ("ranking", "--ranking"), ("contact", "--contact")] {
             if let v = recruit[k], !v.isEmpty { args += [flag, v] }
         }
         if mute { args.append("--mute") }
+        if let score { args += ["--score", score ? "on" : "off"] }      // nil = the preset's default
+        args += ["--long-shot", longShot]
         return try run(args)
     }
 
