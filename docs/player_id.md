@@ -55,11 +55,77 @@ There are no hand identity labels, so the numbers are against a **proxy**, said 
 
 Learned models are trained on set 1 only and compared with the hand cues on set 2 ("later sets").
 
-## Results
+## Results (17 Oct doubles, 97 points, 4 372 frames at 2.5 fps; proxy truth)
 
-**Pending.** The measurement job (detect → Apple Vision → eval, nice 20, resumable per point) is running on the Mac;
-this section gets the results table, per-cue ablation (accuracy gain vs ms), learned-vs-hand comparison, cascade
-recommendation, 2-tap vs 4-tap accuracy and deduction failures from `report.json` (aggregate numbers only).
+ID accuracy = share of truth player-frames with the right named id (taps at point 2). "Later sets" = set 2 only (the
+learned models train on set 1). ms/frame = detector p10 (350 ms; the Mac was under background QoS, so this is not an
+unthrottled number) + the cue extraction each variant actually charges. Detection recall is the same for every variant
+(near 90.0 %, far 94.2 %; 91.2 / 96.1 % with the learned in-play MLP); false players 0.0 per 100 frames for all.
+
+| variant | serve frames | rally frames | later sets | ID switches /100 pts | ms/frame |
+|---|---|---|---|---|---|
+| court only | 34.5 % | 38.8 % | 40.4 % | 2396 | 350 |
+| court + motion | 38.5 % | 39.0 % | 40.8 % | 127 | 350 |
+| + serve-rotation rules (role_pos) | 54.4 % | 51.3 % | 40.8 % | 113 | 350 |
+| + colour (box bands) | 71.3 % | 73.4 % | 71.8 % | 102 | 350 |
+| + colour (Vision mask) | 78.4 % | 77.5 % | 72.5 % | 94 | 363 |
+| + OSNet | 71.6 % | 70.8 % | 63.9 % | 94 | 356 |
+| + learned metric head | 65.9 % | 67.8 % | 65.7 % | 83 | 356 |
+| + arm-up pose role | 41.2 % | 40.5 % | 40.8 % | 135 | 350 |
+| + learned pose-role MLP | 44.6 % | 43.8 % | 40.8 % | 129 | 350 |
+| all hand cues, summed | 75.3 % | 74.1 % | 67.6 % | 83 | 369 |
+| all, learned (head, pose MLP) | 75.3 % | 73.6 % | 67.0 % | 83 | 369 |
+| all, learned + learned fusion weights | 76.4 % | 77.2 % | 72.5 % | 81 | 369 |
+| all hand + learned in-play MLP | 76.4 % | 74.2 % | 67.7 % | 81 | 369 |
+| **cascade, cheap first, tau 0.5** | **91.6 %** | **90.7 %** | **88.9 %** | **46** | **354** |
+| cascade tau 1 / 2 / 3 | 82.8 / 80.1 / 75.3 % | 81.4 / 79.1 / 73.6 % | 76.4 / 73.1 / 67.0 % | 50 / 63 / 83 | 354–360 |
+
+Per player (cascade tau 0.5): A1 97.1 %, A2 97.0 %, B1 82.7 %, B2 82.7 %. The B pair is two navy kits; the A pair is
+olive vs navy.
+
+**Ablation** (gain when added alone to court + motion; loss when removed from all hand cues; extraction ms per player):
+
+| cue | gain alone serve / rally | loss when removed serve / rally | ms/player |
+|---|---|---|---|
+| court (changeovers) | +9.5 % / n/a | 30.4 % / 29.9 % | 0 |
+| motion tracklets | +4.1 % / n/a (truth source) | 3.7 % / 4.2 %; switches 83 → 635 | 0 |
+| serve-rotation rules | +15.9 % / +12.2 % | −1.0 % / +0.8 % | 0 |
+| colour, box bands | +32.8 % / +34.3 % | −3.7 % / −4.0 % | 0.6 |
+| colour, Vision mask | +39.9 % / +38.5 % | −1.0 % / −0.6 % | 34 (Vision mask + pose) |
+| OSNet | +33.1 % / +31.8 % | −4.1 % / −4.3 % | 16.6 |
+| learned metric head (on OSNet + colour) | +27.4 % / +28.7 % | n/a | 16.6 (OSNet) + 0.005 |
+| arm-up pose role | +2.7 % / +1.5 % | 0 | 34 |
+| learned pose-role MLP | +6.1 % / +4.7 % | n/a | 34 + 0.007 |
+
+Negative losses mean the summed model got better without that cue: summing every cue at fixed scales double-counts
+correlated appearance cues, which is why the stopping cascade wins.
+
+**Learned vs hand.** The metric head (MLP 592→256→64, triplet loss on set-1 motion tracklets, 2 806 samples) is
+below raw OSNet and colour alone; it overfits one set of one match. The learned in-play classifier matches the hand
+rule (precision 99.98 %, recall 99.7 % vs 100 / 100 %) and adds ~1 point of recall. The pose-role MLP picks the server
+better than the arm-up rule (83 % vs 44 % on set 2) but neither helps ID much. Learned fusion weights (logistic
+regression, 70 samples) put all weight on OSNet + roles and gain ~1 point over equal weights. None beats the
+cheap-first cascade, so the learned models stay as ablation options, not defaults.
+
+**Cascade recommendation.** court → motion → serve rules → box colour → OSNet → Vision-mask colour → pose, stop at
+margin 0.5. Rules are used in every decision and settle ~59 % of tracklet components alone; box colour is reached in
+41 %, OSNet in 24 %, Vision mask / learned head in 19 %, pose in 13–15 %. Cue cost above the detector is ~4 ms/frame
+vs ~19 ms for computing everything. The detector dominates (350 ms p10 throttled here), so the next speed-up is there.
+
+**Two taps vs four.** Tapping one player per team gives exactly the same result as tapping all four (accuracy and
+switches identical): on all 1 117 frames with truth for all four, the deduction named all four correctly (0 errors).
+With 2 taps on the same team or 1 tap, the user's team is named and the opponents stay "Opponent 1/2" (accuracy
+under the best naming of the opponents is the same). With 0 taps only teams by side. The deduction needs both sides
+showing exactly two in-play people: possible on 75.7 % of all frames. It defers on 1+2 (15.1 %), 2+1 (4.9 %), 0+0
+(1.6 %), 2+0 (1.1 %) and 1+1 (0.9 %) frames, mostly because the camera misses the near receiver in the near-left
+corner. The app should offer the tap on a frame with two people per side.
+
+**Truth caveats (read before trusting the numbers).** The truth is a proxy, not hand labels. Several of its
+appearance-decided links are weak: B's serve-order~receive-side link margins are 0.04 (set 1) and 0.00 (set 2), A's in
+set 2 is 0.06, B's set-1~set-2 link is 0.08. A visual check of the serve sheets found serves where the truth swaps A1
+and A2 (the olive and navy player). So the absolute numbers, B in particular, can be off either way, and appearance
+cues are partly judged on truth they helped build. The check set (24 serve frames, private run folder) is the quickest
+path to hand truth: marking the wrong crops fixes the links, then the eval is re-run with no new detection.
 
 ## Reproduce
 
