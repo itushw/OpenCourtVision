@@ -127,6 +127,15 @@ def _lost(r, by):
     return [by[x]["lost"] for x in r["order"]]
 
 
+
+
+def test_no_two_lost_in_a_row_every_slider(scored, by):
+    """Coach 19 Oct: 'no two lost points in a row' applies at every loss_weight slider setting."""
+    for lw in (0.0, 0.25, 0.5, 0.75, 1.0):
+        lost = _lost(personal_reel(scored, lw), by)
+        assert not any(a and b for a, b in zip(lost, lost[1:])), f"adjacent lost points at loss_weight={lw}"
+
+
 @pytest.mark.parametrize("lw", [i / 10 for i in range(11)])
 def test_slider_properties(scored, by, lw):
     r = personal_reel(scored, lw)

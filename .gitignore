@@ -70,6 +70,9 @@ dist/
 labels/ball/*.csv
 labels/ball/*_sheets/
 calib/
+_sample_work/
+apps/Vamos/.build/
+*.xcodeproj/xcuserdata/
 
 # Private match labels never go in git (tests build synthetic labels in tests/synth_labels.py)
 tests/fixtures/point_labels_*.json

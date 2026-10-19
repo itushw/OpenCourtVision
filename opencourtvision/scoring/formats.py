@@ -249,13 +249,16 @@ DEUCE_M, M_CAP = 1.15, 1.75
 
 def game_pressure(s, r, deuce_rule, winner=None):
     """Game-level pressure class before a point, from the points won by server s / receiver r.
-    -> 'break_point' | 'deuce' | None. winner ('S'/'R') is the point's winner, needed for a deciding point.
-    Coach O1: a deciding point (golden point, or deuce 3 under the Star Point) is a break point if it decides the game for
-    the receiver, otherwise deuce; never both. Star Point: advantage 1/2 to the receiver = break point; deuce 1/2 = deuce.
-    30-30 also counts as 'deuce' (the ×1.15 factor)."""
+    -> 'break_point' | 'deuce' | None. `winner` is accepted for API stability and ignored (Coach, 19 Oct): a deciding
+    point gets the break-point factor whether the receiver or the server wins it.
+    Coach (19 Oct):
+      - Star Point / golden deciding point (sudden death at deuce 3 / 40-40) always gets break-point ×1.3, whoever is
+        receiving. If it is also a set or match point, pressure_multiplier takes the max as usual.
+      - Advantage 1 or 2 to the receivers stays an ordinary break point.
+      - Deuce 1 / 2 and 30-30 stay 'deuce' (the ×1.15 factor)."""
     st = game_point_state(s, r, deuce_rule)
     if st["deciding"]:
-        return "break_point" if winner == "R" else "deuce"
+        return "break_point"          # ×1.3 always; nested set/match point takes the max in pressure_multiplier
     if st["break_point"]:
         return "break_point"
     if (s == r == 2) or (s == r and s >= 3):

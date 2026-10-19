@@ -37,3 +37,13 @@ reimplemented independently.
 - yo-WASSUP/Good-Tennis and yastrebksv/TennisProject: run only outside this repository as benchmark baselines for
   `ocv-bench-ball` (Good-Tennis depends on Ultralytics, AGPL-3.0); nothing is copied or imported.
 - C. Weinreb et al., "Keypoint-MoSeq", Nature Methods (2024), doi:10.1038/s41592-024-02318-2. Cited for the "syllable" concept only. Our segmenter is different (k-means + sticky Viterbi).
+
+## OFL fonts (Vamos Clean highlight preset)
+
+Bundled under `opencourtvision/style/presets/vamos_clean_v1/fonts/`:
+
+- Barlow Condensed (Black Italic, Bold, SemiBold) — SIL Open Font Licence 1.1, Google Fonts
+- Archivo Black — SIL Open Font Licence 1.1, Google Fonts
+- JetBrains Mono (Bold, Medium) — SIL Open Font Licence 1.1, JetBrains
+
+Licence texts: `OFL-*.txt` next to the font files. Used for burned-in stakes captions, score bug and cards only.

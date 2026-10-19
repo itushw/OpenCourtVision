@@ -2,7 +2,8 @@
 
   python tools/matchstate/eval_17oct.py [--labels PATH] [--out PATH]
 
-Uses tests/fixtures/point_labels_17oct.json by default (101 point + 65 non_point).
+Labels: --labels PATH or $OCV_LABELS_17OCT (private, kept outside git); without either it runs on the synthetic
+labels from tests/synth_labels.py (101 point + 65 non_point).
 Audio hits optional via --prelabels (contacts); without them, hit features are empty and
 rules that need rhythm degrade gracefully.
 """
@@ -52,10 +53,15 @@ def load_segs(labels_path, prelabels_path=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--labels", default=os.path.join(ROOT, "tests/fixtures/point_labels_17oct.json"))
+    ap.add_argument("--labels", default=os.environ.get("OCV_LABELS_17OCT"))
     ap.add_argument("--prelabels")
     ap.add_argument("--out", default=os.path.join(ROOT, "benchmarks/results/matchstate_17oct.json"))
     a = ap.parse_args()
+    if not a.labels:                      # private labels never live in git: fall back to the synthetic test labels
+        import tempfile
+        sys.path.insert(0, os.path.join(ROOT, "tests"))
+        from synth_labels import write_synthetic_point_labels
+        a.labels = write_synthetic_point_labels(os.path.join(tempfile.mkdtemp(), "labels.json"))
     segs = load_segs(a.labels, a.prelabels)
     sig = score_signals(segs)
 

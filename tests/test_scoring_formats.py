@@ -82,9 +82,12 @@ def test_o1_pressure_star_point():
     assert game_pressure(3, 4, sp) == "break_point"                     # advantage 1 to the receiver
     assert game_pressure(4, 3, sp) is None                              # advantage to the server
     assert game_pressure(3, 3, sp) == "deuce" and game_pressure(4, 4, sp) == "deuce"
-    assert game_pressure(5, 5, sp, winner="R") == "break_point"         # Star Point decided for the receiver
-    assert game_pressure(5, 5, sp, winner="S") == "deuce"               # held by the server
-    assert game_pressure(3, 3, gp, winner="R") == "break_point" and game_pressure(3, 3, gp, winner="S") == "deuce"
+    # Coach 19 Oct: deciding point ALWAYS gets BP ×1.3, whoever wins it / is receiving
+    assert game_pressure(5, 5, sp, winner="R") == "break_point"
+    assert game_pressure(5, 5, sp, winner="S") == "break_point"
+    assert game_pressure(5, 5, sp) == "break_point"
+    assert game_pressure(3, 3, gp, winner="R") == "break_point"
+    assert game_pressure(3, 3, gp, winner="S") == "break_point"
     assert game_pressure(2, 2, sp) == "deuce"                           # 30-30
     assert pressure_multiplier(game_state="break_point") == pytest.approx(1.3)
     assert pressure_multiplier(game_state="deuce") == pytest.approx(1.15)
@@ -94,6 +97,22 @@ def test_o1_pressure_star_point():
     for fl in ({}, dict(match_point=True), dict(set_point=True, break_point=True)):
         for gs in (None, "deuce", "break_point"):
             assert pressure_multiplier(fl, gs) <= 1.75
+
+
+def test_coach_star_point_deciding_always_break_point():
+    """Coach 19 Oct: deuce-3 (Star Point) / golden deciding point gets BP ×1.3 whoever is receiving; nested max."""
+    sp, gp = "star_point", "golden_point"
+    for winner in (None, "R", "S"):
+        assert game_pressure(5, 5, sp, winner=winner) == "break_point"
+        assert game_pressure(3, 3, gp, winner=winner) == "break_point"
+        assert pressure_multiplier(game_state=game_pressure(5, 5, sp, winner=winner)) == pytest.approx(1.3)
+    # also a set / match point: take the max (no stacking)
+    assert pressure_multiplier(dict(set_point=True), "break_point") == pytest.approx(1.45)
+    assert pressure_multiplier(dict(match_point=True), "break_point") == pytest.approx(1.6)
+    # advantage 1 / 2 to the receivers stays an ordinary break point (not the deciding point)
+    assert game_pressure(3, 4, sp) == "break_point" and not game_point_state(3, 4, sp)["deciding"]
+    assert game_pressure(4, 5, sp) == "break_point" and not game_point_state(4, 5, sp)["deciding"]
+    assert game_pressure(4, 3, sp) is None and game_pressure(5, 4, sp) is None   # adv to server: no BP
 
 
 def test_pickleball_side_out_first_server_exception():
