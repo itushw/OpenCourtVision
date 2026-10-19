@@ -56,6 +56,7 @@ class IDTracker:
         self.scale = DEFAULT_SCALE | (scale or {})
         self.unit_ms = unit_ms or {}
         self.tmpl = {s: {} for s in SLOTS}
+        self.anchor = {}
         self.rot, self.rcv = {}, {}
         self.recorder = None                           # f(point_frames, comps, cost_rows) for learned fusion
         self.ms_feat, self.ms_track, self.n_frames = 0.0, 0.0, 0
@@ -63,6 +64,9 @@ class IDTracker:
 
     # ------------------------------------------------------------------ taps
     def init(self, frame, mapping):
+        # the taps are ground truth: they also pin the labelling of the tracklets that contain them (anchor), so the
+        # tap point's decisions are certain and seed the templates and the serve-rotation memory
+        self.anchor = {(frame.get("point"), round(float(frame.get("t", 0.0)), 3), i): s for i, s in mapping.items()}
         for i, s in mapping.items():
             d = frame["dets"][i]
             self.tmpl[s] = {c: np.asarray(d[c], float).copy() for c in APPEAR if d.get(c) is not None}
@@ -207,6 +211,20 @@ class IDTracker:
             out.append(sum(self._cost(cue, F, tks[i], slots[c ^ lab], cache, charged) for i, c in col.items()))
         return out
 
+    def _anchor_cost(self, F, tks, side_team, comp):
+        acc = np.zeros(2)
+        if not self.anchor:
+            return acc
+        side, col = comp; team = side_team[side]; slots = (team + "1", team + "2")
+        for i, c in col.items():
+            for p, di in tks[i].items:
+                s = self.anchor.get((F[p].get("point"), round(float(F[p].get("t", 0.0)), 3), di))
+                if s is None:
+                    continue
+                for lab in (0, 1):
+                    acc[lab] += 0.0 if slots[c ^ lab] == s else 1e3
+        return acc
+
     # ------------------------------------------------------------------ main
     def point(self, F):
         """assign ids for one point's frames; returns list (per frame) of {det_index: slot} and per-det margins."""
@@ -219,7 +237,7 @@ class IDTracker:
         for side_team in options:
             total = 0.0; labs = []
             for comp in comps:
-                acc = np.zeros(2); used = []
+                acc = self._anchor_cost(F, tks, side_team, comp); used = []
                 for c in cues or [None]:
                     if c is not None:
                         acc += self.w.get(c, 1.0) * np.array(self._comp_cost(F, tks, side_team, comp, c, cache, charged)); used.append(c)
