@@ -20,7 +20,8 @@ Stubbed today: players (court-side roles only), render long_shot_mode (recorded 
 browser/ONNX inference (lives in the client). Never faces or biometrics: player identity is court side / role only.
 """
 from .engine import ENGINES, analyze, reinfer, render
+from .features import FEATURE_DIM, FEATURE_NAMES, FEATURES_VERSION, fix_example
 from .types import API_VERSION, CORRECTION_KINDS, SCHEMA, Correction, InvalidCorrection, MatchResult
 
-__all__ = ["analyze", "reinfer", "render", "MatchResult", "Correction", "InvalidCorrection", "SCHEMA", "API_VERSION",
+__all__ = ["analyze", "reinfer", "render", "MatchResult", "Correction", "InvalidCorrection", "SCHEMA", "API_VERSION", "FEATURES_VERSION", "FEATURE_NAMES", "FEATURE_DIM", "fix_example",
            "CORRECTION_KINDS", "ENGINES"]

@@ -4,6 +4,7 @@ import os
 import shutil
 import tempfile
 
+from . import features as feat
 from . import fixtures
 from .types import API_VERSION, CORRECTION_KINDS, Correction, InvalidCorrection, MatchResult, valid_value
 
@@ -95,8 +96,28 @@ def _derive(points, meta, quality, fixed=()):
     except Exception as e:                       # too few points etc.: no reel yet, say why
         plan = None
         meta.setdefault("notes", []).append(f"reel_plan unavailable: {type(e).__name__}: {e}")
-    return MatchResult(points=points, score_timeline=tl, uncertain_queue=uncertain_queue(points, quality, fixed=fixed),
-                       clips=clips_for(points), reel_plan=plan, players=_players(meta), meta=meta)
+    q = uncertain_queue(points, quality, fixed=fixed)
+    _attach_features(points, tl, q, quality, meta)
+    return MatchResult(points=points, score_timeline=tl, uncertain_queue=q, clips=clips_for(points), reel_plan=plan,
+                       players=_players(meta), meta=meta, features_version=feat.FEATURES_VERSION)
+
+
+def _attach_features(points, tl, queue, quality, meta):
+    """points[].features (+ features_src) and uncertain_queue[].features, vamos.feat.v1 (16 floats, see api/features.py)."""
+    before = {e["point"]: e["before"] for e in tl}
+    tags = (quality or {}).get("struggle_tags") or []
+    seed = meta.get("stub_seed") if meta.get("engine") == "stub" else None
+    by = {}
+    for p in points:
+        if p.get("kind", "point") != "point":
+            continue
+        p["features"], p["features_src"] = feat.point_features(p, before.get(p["id"]), tags, stub_seed=seed)
+        by[p["id"]] = p
+    for it in queue:
+        p = by.get(it["point"])
+        f, _ = feat.point_features(p or {}, before.get(it["point"]), it.get("struggle_tags") or tags,
+                                   confidence=it.get("confidence"), stub_seed=seed)
+        it["features"], it["features_version"] = f, feat.FEATURES_VERSION
 
 
 # ---------------------------------------------------------------- public API
@@ -130,7 +151,8 @@ def analyze(video, opts=None):
         if not ok: meta["fallback_reason"] = why
     if engine == "stub":
         pts = fixtures.fixture_points(int(opts.get("n_points", 24)), int(opts.get("seed", 7)))
-        meta.update(engine="stub", stubbed=["points", "uncertain_queue_source", *STUB_ALWAYS], video=None)
+        meta.update(engine="stub", stubbed=["points", "uncertain_queue_source", "features[1,2,3,7,8]", *STUB_ALWAYS], video=None,
+                    stub_seed=int(opts.get("seed", 7)))
         quality = fixtures.fixture_quality()
     else:
         from ..app.analyze import analyze as app_analyze

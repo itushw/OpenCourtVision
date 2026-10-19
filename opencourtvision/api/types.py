@@ -3,8 +3,9 @@ import copy
 import re
 from dataclasses import asdict, dataclass, field, is_dataclass
 
-SCHEMA = "vamos.match_result.v1"
-API_VERSION = "0.1.0"
+SCHEMA = "vamos.match_result.v1.1"
+SCHEMAS_READ = ("vamos.match_result.v1", SCHEMA)   # v1 documents load; features are filled on the next reinfer
+API_VERSION = "0.2.0"
 CORRECTION_KINDS = ("point_winner", "bounce", "player_id", "cut_off", "score_check")
 # never accepted anywhere in a correction (GDPR Art. 9: no faces / biometrics / names / raw media)
 FORBIDDEN_KEY = re.compile(r"face|embedding|biometric|name|email|phone|gps|location|video|image|audio|voice|crop|device_id", re.I)
@@ -35,6 +36,7 @@ class MatchResult:
     reel_plan: dict = None                               # vamos.reel_plan.v1 or None
     players: list = field(default_factory=list)          # [{id: "A"|"B", team, side}] roles only, never faces
     meta: dict = field(default_factory=dict)             # engine, stubbed, sport, final, teams, video, work, api_version
+    features_version: str = None                         # "vamos.feat.v1" (points[].features, uncertain_queue[].features)
     schema: str = SCHEMA
 
     def to_dict(self):
@@ -42,11 +44,12 @@ class MatchResult:
 
     @classmethod
     def from_dict(cls, d):
-        if d.get("schema") != SCHEMA:
-            raise ValueError(f"schema must be {SCHEMA}")
+        if d.get("schema") not in SCHEMAS_READ:
+            raise ValueError(f"schema must be one of {SCHEMAS_READ}")
         d = copy.deepcopy(d)
-        return cls(**{k: d.get(k) for k in ("points", "score_timeline", "uncertain_queue", "clips", "reel_plan", "players",
-                                             "meta", "schema")})
+        kw = {k: d.get(k) for k in ("points", "score_timeline", "uncertain_queue", "clips", "reel_plan", "players", "meta",
+                                    "features_version")}
+        return cls(**kw, schema=SCHEMA)
 
     def copy(self):
         return copy.deepcopy(self)
