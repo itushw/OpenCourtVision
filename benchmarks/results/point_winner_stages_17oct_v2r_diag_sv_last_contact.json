@@ -1,0 +1,236 @@
+{
+ "schema": "ocv.point_winner_stages.v1",
+ "match": "2026-10-17 doubles",
+ "n_points": 101,
+ "last_contact": "DIAGNOSTIC: SwingVision-snapped",
+ "protocol": "fit 1-50 / test 51-101, then swap; pooled out-of-fold; ridge LR + Platt (numpy)",
+ "baseline_swingvision": "83/100 = 83% (section 2.8.4b)",
+ "s0": {
+  "points_with_tracks": 101,
+  "points_with_last_contact": 97,
+  "last_contact_in_window": 57,
+  "geometry_ok": 98,
+  "ball_at_last_contact": 56,
+  "boxes_at_last_contact": 53,
+  "bounce_after_last_contact": 26
+ },
+ "stages": {
+  "US S1 L2 alone": {
+   "first_call_acc": 0.594059405940594,
+   "correct": 60,
+   "n": 101,
+   "acc_test_51_101": 0.5490196078431373,
+   "acc_test_1_50": 0.64,
+   "ece": 0.16842219395578534,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 98.01980198019803,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   }
+  },
+  "US S2 L1+L2 rule core": {
+   "first_call_acc": 0.6138613861386139,
+   "correct": 62,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.64,
+   "ece": 0.14249989325826815,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 2,
+   "broken_vs_prev": 0
+  },
+  "US S3 + L4 score/serve prior": {
+   "first_call_acc": 0.6336633663366337,
+   "correct": 64,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.68,
+   "ece": 0.1489898551324703,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 2,
+   "broken_vs_prev": 0
+  },
+  "US S4 + L3 reactions": {
+   "first_call_acc": 0.6336633663366337,
+   "correct": 64,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.68,
+   "ece": 0.1029559333213765,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 3,
+   "broken_vs_prev": 3
+  },
+  "US S5 fusion + calibration": {
+   "first_call_acc": 0.6633663366336634,
+   "correct": 67,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.74,
+   "ece": 0.08553250138035375,
+   "taps_per_100_at_99": 95.04950495049505,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 4,
+   "broken_vs_prev": 1
+  },
+  "EU S1 L2 alone": {
+   "first_call_acc": 0.594059405940594,
+   "correct": 60,
+   "n": 101,
+   "acc_test_51_101": 0.5490196078431373,
+   "acc_test_1_50": 0.64,
+   "ece": 0.16842219395578534,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 98.01980198019803,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   }
+  },
+  "EU S2 L1+L2 rule core": {
+   "first_call_acc": 0.6138613861386139,
+   "correct": 62,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.64,
+   "ece": 0.14249989325826815,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 2,
+   "broken_vs_prev": 0
+  },
+  "EU S3 + L4 score/serve prior": {
+   "first_call_acc": 0.6336633663366337,
+   "correct": 64,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.68,
+   "ece": 0.1489898551324703,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 2,
+   "broken_vs_prev": 0
+  },
+  "EU S4 + L3 reactions": {
+   "first_call_acc": 0.6336633663366337,
+   "correct": 64,
+   "n": 101,
+   "acc_test_51_101": 0.6274509803921569,
+   "acc_test_1_50": 0.64,
+   "ece": 0.09240050624593955,
+   "taps_per_100_at_99": 97.02970297029702,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 7,
+   "broken_vs_prev": 7
+  },
+  "EU S5 fusion + calibration": {
+   "first_call_acc": 0.6435643564356436,
+   "correct": 65,
+   "n": 101,
+   "acc_test_51_101": 0.6078431372549019,
+   "acc_test_1_50": 0.68,
+   "ece": 0.0891749019802032,
+   "taps_per_100_at_99": 96.03960396039604,
+   "taps_per_100_at_999": 99.00990099009901,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 5,
+   "broken_vs_prev": 4
+  }
+ },
+ "majority_baseline": 0.594059405940594
+}

@@ -33,6 +33,10 @@ def add_arguments(ap):
     ap.add_argument("--story", action="store_true", help="rank points into story beats (work/story.json) and use them for highlights")
     ap.add_argument("--hl", type=int, default=12, help="max number of highlight points")
     ap.add_argument("--hl_max", type=float, default=240, help="max highlights duration (s)")
+    ap.add_argument("--segmenter", choices=("e1", "legacy"), default="e1",
+                    help="e1: audio-only point segmentation (+E3 gap fill), padding never merges points (eng notes §2.8.7); legacy: old merge rule")
+    ap.add_argument("--region", choices=("US", "UK", "ES", "ROW"), help="region profile (default env OCV_BUILD_REGION or ROW; a US-variant build is always US)")
+    ap.add_argument("--motion", help="motion-energy npz for the vision rally-cue fallback (used only with OCV_VISION_RALLY_CUES=1)")
     return ap
 
 
@@ -110,7 +114,17 @@ def run(A):
         C = transcribe_callouts(R, start, w, W, A.model, run_stt=A.stt)
     with T("6 points+games"):
         KF = keyframes(A.video, P("keyframes.txt"))
-        segs = build_segments(R, start, KF, duration(A.video), A.lead, A.tail, A.merge_gap)
+        if getattr(A, "segmenter", "legacy") == "e1":
+            from .editloop.build import flags as edit_flags
+            from .editloop.segment import segment_match
+            fl = edit_flags(getattr(A, "region", None))
+            cues = None
+            if fl.vision_rally_cues and getattr(A, "motion", None):
+                from .editloop.motion import MotionCues
+                cues = MotionCues.load(A.motion)
+            segs = segment_match(le, bg, start, sets, fl, KF, duration(A.video), cues, A.lead)
+        else:
+            segs = build_segments(R, start, KF, duration(A.video), A.lead, A.tail, A.merge_gap)
         games = assign_changeovers(segs, sets, hms)
 
     # reaction loudness after the last hit, relative to the 3 s before the first hit

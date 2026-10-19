@@ -14,7 +14,7 @@ source is weak evidence: its p_src goes into the Obs mixture (decoder._obs_ll).
 import math
 from dataclasses import dataclass, field
 
-from .decoder import Obs, score_call
+from .rules import Obs, score_call
 
 
 @dataclass(frozen=True)

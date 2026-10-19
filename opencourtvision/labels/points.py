@@ -11,8 +11,8 @@ from them by the rules (plus user server overrides) and re-checked here by `veri
 import json
 from dataclasses import dataclass, field, replace
 
-from ..scoring.decoder import Obs, PointEvidence, advance, initial_state, score_call, serve_side
 from ..scoring.formats import get_format
+from ..scoring.rules import Obs, PointEvidence, advance, initial_state, score_call, serve_side
 
 SCHEMA = "ocv.point_labels.v1"
 

@@ -5,8 +5,16 @@ from ..events import Event, verify
 from ..labels.schema import ShotLabel, court_position
 from . import metrics as M
 from . import strokes as S
-from . import syllables as SY
 from .skeleton import ground_point
+
+
+def _syllables():
+    """Movement syllables are a research / dev-build module (Legal 05:55: not packaged into Vamos US). None if absent."""
+    try:
+        from . import syllables
+    except ImportError:
+        return None
+    return syllables
 
 
 def analyze(kp, fps, hit_times=None, court=None, hand="right", k=12, player="near", do_syllables=True, min_confidence=0.6):
@@ -26,7 +34,8 @@ def analyze(kp, fps, hit_times=None, court=None, hand="right", k=12, player="nea
         ev.append(Event("contact", s["t"], player, lab, s["confidence"], evid))
     verify(ev, min_confidence=min_confidence)
     out = dict(fps=fps, hand=hand, strokes=st, events=[e.to_dict() for e in ev], footwork=M.footwork(kp, fps, court))
-    if do_syllables and len(kp) > fps * 3:
+    SY = _syllables() if do_syllables else None
+    if SY is not None and len(kp) > fps * 3:
         sy = SY.fit(kp, fps, k=k)
         out["syllables"] = dict(k=sy["k"], instances=sy["instances"])
     return out

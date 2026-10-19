@@ -1,0 +1,240 @@
+{
+ "schema": "ocv.point_winner_stages.v1",
+ "match": "2026-10-17 doubles",
+ "n_points": 101,
+ "last_contact": "DIAGNOSTIC: SwingVision-snapped",
+ "protocol": "fit 1-50 / test 51-101, then swap; pooled out-of-fold; ridge LR + Platt (numpy)",
+ "baseline_swingvision": "83/100 = 83% (section 2.8.4b)",
+ "s0": {
+  "points_with_tracks": 101,
+  "points_with_last_contact": 97,
+  "last_contact_in_window": 54,
+  "geometry_ok": 98,
+  "ball_at_last_contact": 54,
+  "boxes_at_last_contact": 0,
+  "bounce_after_last_contact": 26,
+  "far_team_box_share_of_pose_frames": 0.0,
+  "near_team_box_share_of_pose_frames": 0.783,
+  "points_last_contact_more_than_6s_before_label_end": 43
+ },
+ "stages": {
+  "US S1 L2 alone": {
+   "first_call_acc": 0.5841584158415841,
+   "correct": 59,
+   "n": 101,
+   "acc_test_51_101": 0.5490196078431373,
+   "acc_test_1_50": 0.62,
+   "ece": 0.13245353898859644,
+   "taps_per_100_at_99": 98.01980198019803,
+   "taps_per_100_at_999": 100.0,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    }
+   }
+  },
+  "US S2 L1+L2 rule core": {
+   "first_call_acc": 0.5841584158415841,
+   "correct": 59,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.58,
+   "ece": 0.14426778842427598,
+   "taps_per_100_at_99": 91.08910891089108,
+   "taps_per_100_at_999": 95.04950495049505,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    }
+   },
+   "fixed_vs_prev": 6,
+   "broken_vs_prev": 6
+  },
+  "US S3 + L4 score/serve prior": {
+   "first_call_acc": 0.6138613861386139,
+   "correct": 62,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.64,
+   "ece": 0.1171313478829837,
+   "taps_per_100_at_99": 86.13861386138613,
+   "taps_per_100_at_999": 89.10891089108911,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    }
+   },
+   "fixed_vs_prev": 5,
+   "broken_vs_prev": 2
+  },
+  "US S4 + L3 reactions": {
+   "first_call_acc": 0.5742574257425742,
+   "correct": 58,
+   "n": 101,
+   "acc_test_51_101": 0.5098039215686274,
+   "acc_test_1_50": 0.64,
+   "ece": 0.12017145710133058,
+   "taps_per_100_at_99": 98.01980198019803,
+   "taps_per_100_at_999": 100.0,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 3,
+   "broken_vs_prev": 7
+  },
+  "US S5 fusion + calibration": {
+   "first_call_acc": 0.594059405940594,
+   "correct": 60,
+   "n": 101,
+   "acc_test_51_101": 0.5490196078431373,
+   "acc_test_1_50": 0.64,
+   "ece": 0.11929563986953287,
+   "taps_per_100_at_99": 98.01980198019803,
+   "taps_per_100_at_999": 100.0,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 3,
+   "broken_vs_prev": 1
+  },
+  "EU S1 L2 alone": {
+   "first_call_acc": 0.5841584158415841,
+   "correct": 59,
+   "n": 101,
+   "acc_test_51_101": 0.5490196078431373,
+   "acc_test_1_50": 0.62,
+   "ece": 0.13245353898859644,
+   "taps_per_100_at_99": 98.01980198019803,
+   "taps_per_100_at_999": 100.0,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    }
+   }
+  },
+  "EU S2 L1+L2 rule core": {
+   "first_call_acc": 0.5841584158415841,
+   "correct": 59,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.58,
+   "ece": 0.14426778842427598,
+   "taps_per_100_at_99": 91.08910891089108,
+   "taps_per_100_at_999": 95.04950495049505,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    }
+   },
+   "fixed_vs_prev": 6,
+   "broken_vs_prev": 6
+  },
+  "EU S3 + L4 score/serve prior": {
+   "first_call_acc": 0.6138613861386139,
+   "correct": 62,
+   "n": 101,
+   "acc_test_51_101": 0.5882352941176471,
+   "acc_test_1_50": 0.64,
+   "ece": 0.1171313478829837,
+   "taps_per_100_at_99": 86.13861386138613,
+   "taps_per_100_at_999": 89.10891089108911,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": false
+    }
+   },
+   "fixed_vs_prev": 5,
+   "broken_vs_prev": 2
+  },
+  "EU S4 + L3 reactions": {
+   "first_call_acc": 0.5742574257425742,
+   "correct": 58,
+   "n": 101,
+   "acc_test_51_101": 0.49019607843137253,
+   "acc_test_1_50": 0.66,
+   "ece": 0.16964505637836327,
+   "taps_per_100_at_99": 99.00990099009901,
+   "taps_per_100_at_999": 100.0,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 4,
+   "broken_vs_prev": 8
+  },
+  "EU S5 fusion + calibration": {
+   "first_call_acc": 0.5742574257425742,
+   "correct": 58,
+   "n": 101,
+   "acc_test_51_101": 0.5098039215686274,
+   "acc_test_1_50": 0.64,
+   "ece": 0.11015530027677471,
+   "taps_per_100_at_99": 99.00990099009901,
+   "taps_per_100_at_999": 100.0,
+   "ends": {
+    "test_half_1": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    },
+    "test_half_2": {
+     "near_A_at_start": true,
+     "ends_change_by_rules": true
+    }
+   },
+   "fixed_vs_prev": 2,
+   "broken_vs_prev": 2
+  }
+ },
+ "majority_baseline": 0.594059405940594,
+ "finding": "S0 inputs are too weak to measure the method: YOLO11s-pose at 640 px never finds the far team (0% of pose frames), TrackNet sees the ball at our last contact on 73/101 points, and the end-anchored window (label end - 6 s) misses the last contact on ~43% of points. Every stage sits near the 59.4% majority baseline. Next: re-run S0 with a window anchored on our own last audio contact and the far half at native resolution (tiled / imgsz 1280)."
+}
