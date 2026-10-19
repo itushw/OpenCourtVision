@@ -1,0 +1,1257 @@
+{
+ "schema": "ocv.ball_tracker_phase1.v2",
+ "heldout": "17 Oct point_no >= 51",
+ "arms": [
+  "r2",
+  "r1_cur",
+  "r1_all"
+ ],
+ "best_arm": "r1_all",
+ "weights_meta": {
+  "r2": {
+   "base": 16,
+   "size": [
+    768,
+    432
+   ],
+   "params": 354641,
+   "epoch": 0,
+   "val": {
+    "precision": 0.7045,
+    "recall": 0.1089,
+    "f1": 0.1886,
+    "n": 854
+   },
+   "labels": "r2",
+   "train_samples": 10174,
+   "crop": "384x224",
+   "amp": true,
+   "per_clip": 60
+  },
+  "r1_cur": {
+   "base": 16,
+   "size": [
+    768,
+    432
+   ],
+   "params": 354641,
+   "epoch": 2,
+   "val": {
+    "precision": 0.7018,
+    "recall": 0.0487,
+    "f1": 0.091,
+    "n": 822
+   },
+   "labels": "phys",
+   "train_samples": 9807,
+   "crop": "384x224",
+   "amp": true,
+   "per_clip": 60
+  },
+  "r1_all": {
+   "base": 16,
+   "size": [
+    768,
+    432
+   ],
+   "params": 354641,
+   "epoch": 5,
+   "val": {
+    "precision": 0.5556,
+    "recall": 0.0735,
+    "f1": 0.1299,
+    "n": 1088
+   },
+   "labels": "phys",
+   "train_samples": 14057,
+   "crop": "384x224",
+   "amp": true,
+   "per_clip": 0
+  }
+ },
+ "tricks_vs_plain": {
+  "court": {
+   "kept": false,
+   "ms_per_frame": 23.95,
+   "speedup": 1.04,
+   "d_sv_recall": 0.0,
+   "d_precision": 0.0,
+   "d_bounce": 0,
+   "px_share": 1.0
+  },
+  "motion": {
+   "kept": false,
+   "ms_per_frame": 26.11,
+   "speedup": 0.95,
+   "d_sv_recall": 0.0,
+   "d_precision": 0.0,
+   "d_bounce": 0,
+   "px_share": 0.748
+  },
+  "track": {
+   "kept": true,
+   "ms_per_frame": 22.26,
+   "speedup": 1.12,
+   "d_sv_recall": 0.0,
+   "d_precision": 0.0,
+   "d_bounce": 0,
+   "px_share": 0.803
+  },
+  "plain_fp16": {
+   "kept": false,
+   "ms_per_frame": 27.27,
+   "speedup": 0.91,
+   "d_sv_recall": 0.0,
+   "d_precision": 0.0,
+   "d_bounce": 0,
+   "px_share": 1.0
+  },
+  "court_fp16": {
+   "kept": false,
+   "ms_per_frame": 27.54,
+   "speedup": 0.9,
+   "d_sv_recall": 0.0,
+   "d_precision": 0.0,
+   "d_bounce": 0,
+   "px_share": 1.0
+  },
+  "track_fp16": {
+   "kept": false,
+   "ms_per_frame": 25.41,
+   "speedup": 0.98,
+   "d_sv_recall": 0.0,
+   "d_precision": 0.0,
+   "d_bounce": 0,
+   "px_share": 0.802
+  }
+ },
+ "chosen_mode": "track",
+ "speed": {
+  "net_ms_per_frame_batch1": 10.82,
+  "net_ms_per_frame_batch8": 9.44,
+  "device": "mps",
+  "params": 354641,
+  "input": [
+   768,
+   432
+  ],
+  "teacher_engine_v2_ms_per_frame": 1.45,
+  "reel_ball_ms_per_frame": 3.09
+ },
+ "table": {
+  "r2:plain:raw": {
+   "points": 51,
+   "det_rate": 0.228,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.632,
+   "coverage_600ms": 0.313,
+   "precision_proxy": 0.29,
+   "arc_share": 0.246,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.385,
+    "l2_dir_after": 0.55,
+    "l2_dir_before": 0.435,
+    "l2_box": 0.6
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 26,
+    "l2_dir_after": 20,
+    "l2_dir_before": 23,
+    "l2_box": 25
+   },
+   "ball_cues_all_agree_sv": 0.103,
+   "ball_cue_pairwise_agree": 0.436,
+   "ms_per_frame": 12.58,
+   "net_ms_per_frame": 12.58,
+   "px_share": 1.0
+  },
+  "r2:plain": {
+   "points": 51,
+   "det_rate": 0.065,
+   "sv_recall": 0.207,
+   "sv_n": 58,
+   "audio_recall": 0.116,
+   "coverage_600ms": 0.073,
+   "precision_proxy": 0.865,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 4
+   },
+   "ball_cues_all_agree_sv": 0.333,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 24.85,
+   "net_ms_per_frame": 12.58,
+   "px_share": 1.0
+  },
+  "r2:court:raw": {
+   "points": 51,
+   "det_rate": 0.228,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.632,
+   "coverage_600ms": 0.313,
+   "precision_proxy": 0.29,
+   "arc_share": 0.246,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.385,
+    "l2_dir_after": 0.55,
+    "l2_dir_before": 0.435,
+    "l2_box": 0.6
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 26,
+    "l2_dir_after": 20,
+    "l2_dir_before": 23,
+    "l2_box": 25
+   },
+   "ball_cues_all_agree_sv": 0.103,
+   "ball_cue_pairwise_agree": 0.436,
+   "ms_per_frame": 12.0,
+   "net_ms_per_frame": 12.0,
+   "px_share": 1.0
+  },
+  "r2:court": {
+   "points": 51,
+   "det_rate": 0.065,
+   "sv_recall": 0.207,
+   "sv_n": 58,
+   "audio_recall": 0.116,
+   "coverage_600ms": 0.073,
+   "precision_proxy": 0.865,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 4
+   },
+   "ball_cues_all_agree_sv": 0.333,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 23.95,
+   "net_ms_per_frame": 12.0,
+   "px_share": 1.0
+  },
+  "r2:motion:raw": {
+   "points": 51,
+   "det_rate": 0.227,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.626,
+   "coverage_600ms": 0.312,
+   "precision_proxy": 0.29,
+   "arc_share": 0.247,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.385,
+    "l2_dir_after": 0.55,
+    "l2_dir_before": 0.435,
+    "l2_box": 0.6
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 26,
+    "l2_dir_after": 20,
+    "l2_dir_before": 23,
+    "l2_box": 25
+   },
+   "ball_cues_all_agree_sv": 0.103,
+   "ball_cue_pairwise_agree": 0.436,
+   "ms_per_frame": 12.81,
+   "net_ms_per_frame": 12.81,
+   "px_share": 0.748
+  },
+  "r2:motion": {
+   "points": 51,
+   "det_rate": 0.065,
+   "sv_recall": 0.207,
+   "sv_n": 58,
+   "audio_recall": 0.116,
+   "coverage_600ms": 0.073,
+   "precision_proxy": 0.865,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 4
+   },
+   "ball_cues_all_agree_sv": 0.333,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 26.11,
+   "net_ms_per_frame": 12.81,
+   "px_share": 0.748
+  },
+  "r2:track:raw": {
+   "points": 51,
+   "det_rate": 0.227,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.632,
+   "coverage_600ms": 0.31,
+   "precision_proxy": 0.289,
+   "arc_share": 0.247,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.385,
+    "l2_dir_after": 0.55,
+    "l2_dir_before": 0.435,
+    "l2_box": 0.6
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 26,
+    "l2_dir_after": 20,
+    "l2_dir_before": 23,
+    "l2_box": 25
+   },
+   "ball_cues_all_agree_sv": 0.103,
+   "ball_cue_pairwise_agree": 0.436,
+   "ms_per_frame": 12.84,
+   "net_ms_per_frame": 12.84,
+   "px_share": 0.803
+  },
+  "r2:track": {
+   "points": 51,
+   "det_rate": 0.065,
+   "sv_recall": 0.207,
+   "sv_n": 58,
+   "audio_recall": 0.116,
+   "coverage_600ms": 0.072,
+   "precision_proxy": 0.865,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 4
+   },
+   "ball_cues_all_agree_sv": 0.333,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 22.26,
+   "net_ms_per_frame": 12.84,
+   "px_share": 0.803
+  },
+  "r2:plain_fp16:raw": {
+   "points": 51,
+   "det_rate": 0.228,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.632,
+   "coverage_600ms": 0.313,
+   "precision_proxy": 0.291,
+   "arc_share": 0.246,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.385,
+    "l2_dir_after": 0.55,
+    "l2_dir_before": 0.435,
+    "l2_box": 0.6
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 26,
+    "l2_dir_after": 20,
+    "l2_dir_before": 23,
+    "l2_box": 25
+   },
+   "ball_cues_all_agree_sv": 0.103,
+   "ball_cue_pairwise_agree": 0.436,
+   "ms_per_frame": 15.33,
+   "net_ms_per_frame": 15.33,
+   "px_share": 1.0
+  },
+  "r2:plain_fp16": {
+   "points": 51,
+   "det_rate": 0.065,
+   "sv_recall": 0.207,
+   "sv_n": 58,
+   "audio_recall": 0.116,
+   "coverage_600ms": 0.073,
+   "precision_proxy": 0.865,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 4
+   },
+   "ball_cues_all_agree_sv": 0.333,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 27.27,
+   "net_ms_per_frame": 15.33,
+   "px_share": 1.0
+  },
+  "r2:court_fp16:raw": {
+   "points": 51,
+   "det_rate": 0.228,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.632,
+   "coverage_600ms": 0.313,
+   "precision_proxy": 0.291,
+   "arc_share": 0.246,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.385,
+    "l2_dir_after": 0.55,
+    "l2_dir_before": 0.435,
+    "l2_box": 0.6
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 26,
+    "l2_dir_after": 20,
+    "l2_dir_before": 23,
+    "l2_box": 25
+   },
+   "ball_cues_all_agree_sv": 0.103,
+   "ball_cue_pairwise_agree": 0.436,
+   "ms_per_frame": 15.64,
+   "net_ms_per_frame": 15.64,
+   "px_share": 1.0
+  },
+  "r2:court_fp16": {
+   "points": 51,
+   "det_rate": 0.065,
+   "sv_recall": 0.207,
+   "sv_n": 58,
+   "audio_recall": 0.116,
+   "coverage_600ms": 0.073,
+   "precision_proxy": 0.865,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 4
+   },
+   "ball_cues_all_agree_sv": 0.333,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 27.54,
+   "net_ms_per_frame": 15.64,
+   "px_share": 1.0
+  },
+  "r2:track_fp16:raw": {
+   "points": 51,
+   "det_rate": 0.227,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.632,
+   "coverage_600ms": 0.31,
+   "precision_proxy": 0.289,
+   "arc_share": 0.247,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.385,
+    "l2_dir_after": 0.55,
+    "l2_dir_before": 0.435,
+    "l2_box": 0.6
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 26,
+    "l2_dir_after": 20,
+    "l2_dir_before": 23,
+    "l2_box": 25
+   },
+   "ball_cues_all_agree_sv": 0.103,
+   "ball_cue_pairwise_agree": 0.436,
+   "ms_per_frame": 15.83,
+   "net_ms_per_frame": 15.83,
+   "px_share": 0.802
+  },
+  "r2:track_fp16": {
+   "points": 51,
+   "det_rate": 0.065,
+   "sv_recall": 0.207,
+   "sv_n": 58,
+   "audio_recall": 0.116,
+   "coverage_600ms": 0.072,
+   "precision_proxy": 0.865,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 4
+   },
+   "ball_cues_all_agree_sv": 0.333,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 25.41,
+   "net_ms_per_frame": 15.83,
+   "px_share": 0.802
+  },
+  "r1_cur:plain:raw": {
+   "points": 51,
+   "det_rate": 0.098,
+   "sv_recall": 0.707,
+   "sv_n": 58,
+   "audio_recall": 0.426,
+   "coverage_600ms": 0.153,
+   "precision_proxy": 0.556,
+   "arc_share": 0.384,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.389,
+    "l2_dir_after": 0.4,
+    "l2_dir_before": 0.467,
+    "l2_box": 0.611
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 18,
+    "l2_dir_after": 10,
+    "l2_dir_before": 15,
+    "l2_box": 18
+   },
+   "ball_cues_all_agree_sv": 0.174,
+   "ball_cue_pairwise_agree": 0.458,
+   "ms_per_frame": 13.24,
+   "net_ms_per_frame": 13.24,
+   "px_share": 1.0
+  },
+  "r1_cur:plain": {
+   "points": 51,
+   "det_rate": 0.047,
+   "sv_recall": 0.241,
+   "sv_n": 58,
+   "audio_recall": 0.09,
+   "coverage_600ms": 0.057,
+   "precision_proxy": 0.931,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.5,
+    "l2_dir_before": 0.625,
+    "l2_box": 0.5,
+    "l2_dir_after": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 2
+   },
+   "ball_cues_all_agree_sv": 0.5,
+   "ball_cue_pairwise_agree": 0.0,
+   "ms_per_frame": 24.85,
+   "net_ms_per_frame": 13.24,
+   "px_share": 1.0
+  },
+  "r1_all:plain:raw": {
+   "points": 51,
+   "det_rate": 0.248,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.658,
+   "coverage_600ms": 0.323,
+   "precision_proxy": 0.204,
+   "arc_share": 0.184,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.393,
+    "l2_dir_after": 0.6,
+    "l2_dir_before": 0.5,
+    "l2_box": 0.556
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 28,
+    "l2_dir_after": 25,
+    "l2_dir_before": 22,
+    "l2_box": 27
+   },
+   "ball_cues_all_agree_sv": 0.212,
+   "ball_cue_pairwise_agree": 0.475,
+   "ms_per_frame": 12.93,
+   "net_ms_per_frame": 12.93,
+   "px_share": 1.0
+  },
+  "r1_all:plain": {
+   "points": 51,
+   "det_rate": 0.056,
+   "sv_recall": 0.241,
+   "sv_n": 58,
+   "audio_recall": 0.09,
+   "coverage_600ms": 0.065,
+   "precision_proxy": 1.0,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.0,
+    "l2_dir_before": 0.5,
+    "l2_box": 1.0,
+    "l2_dir_after": 0.0
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 2,
+    "l2_dir_before": 8,
+    "l2_box": 2,
+    "l2_dir_after": 2
+   },
+   "ball_cues_all_agree_sv": 0.3,
+   "ball_cue_pairwise_agree": 0.5,
+   "ms_per_frame": 24.76,
+   "net_ms_per_frame": 12.93,
+   "px_share": 1.0
+  },
+  "engine_v2": {
+   "points": 51,
+   "det_rate": 0.031,
+   "sv_recall": 0.034,
+   "sv_n": 58,
+   "audio_recall": 0.052,
+   "coverage_600ms": 0.046,
+   "precision_proxy": 1.0,
+   "arc_share": 0.82,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_dir_after": 0.667,
+    "l2_dir_before": 1.0,
+    "l2_ball_side": 1.0
+   },
+   "hitter_cue_n": {
+    "l2_dir_after": 3,
+    "l2_dir_before": 1,
+    "l2_ball_side": 1
+   },
+   "ball_cues_all_agree_sv": 0.667,
+   "ball_cue_pairwise_agree": 1.0
+  },
+  "engine_v2_phys": {
+   "points": 51,
+   "det_rate": 0.073,
+   "sv_recall": 0.259,
+   "sv_n": 58,
+   "audio_recall": 0.142,
+   "coverage_600ms": 0.081,
+   "precision_proxy": 0.985,
+   "arc_share": null,
+   "bounce_found": 1,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.5,
+    "l2_dir_before": 0.667,
+    "l2_box": 0.8,
+    "l2_dir_after": 0.714
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 6,
+    "l2_dir_before": 9,
+    "l2_box": 5,
+    "l2_dir_after": 7
+   },
+   "ball_cues_all_agree_sv": 0.5,
+   "ball_cue_pairwise_agree": 0.692
+  },
+  "reel_ball": {
+   "points": 51,
+   "det_rate": 0.574,
+   "sv_recall": 0.897,
+   "sv_n": 58,
+   "audio_recall": 0.91,
+   "coverage_600ms": 0.588,
+   "precision_proxy": 0.05,
+   "arc_share": 0.039,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.429,
+    "l2_dir_after": 0.487,
+    "l2_dir_before": 0.564,
+    "l2_box": 0.526
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 42,
+    "l2_dir_after": 39,
+    "l2_dir_before": 39,
+    "l2_box": 38
+   },
+   "ball_cues_all_agree_sv": 0.19,
+   "ball_cue_pairwise_agree": 0.561
+  },
+  "tracknet_s0": {
+   "points": 51,
+   "det_rate": 0.513,
+   "sv_recall": 0.931,
+   "sv_n": 58,
+   "audio_recall": 0.839,
+   "coverage_600ms": 0.563,
+   "precision_proxy": 0.11,
+   "arc_share": 0.049,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_ball_side": 0.412,
+    "l2_dir_after": 0.531,
+    "l2_dir_before": 0.536,
+    "l2_box": 0.5
+   },
+   "hitter_cue_n": {
+    "l2_ball_side": 34,
+    "l2_dir_after": 32,
+    "l2_dir_before": 28,
+    "l2_box": 32
+   },
+   "ball_cues_all_agree_sv": 0.189,
+   "ball_cue_pairwise_agree": 0.463
+  },
+  "tracknet_s0_phys": {
+   "points": 51,
+   "det_rate": 0.029,
+   "sv_recall": 0.19,
+   "sv_n": 58,
+   "audio_recall": 0.11,
+   "coverage_600ms": 0.04,
+   "precision_proxy": 1.0,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {
+    "l2_dir_before": 0.4,
+    "l2_ball_side": 0.5,
+    "l2_dir_after": 0.75,
+    "l2_box": 0.75
+   },
+   "hitter_cue_n": {
+    "l2_dir_before": 5,
+    "l2_ball_side": 4,
+    "l2_dir_after": 4,
+    "l2_box": 4
+   },
+   "ball_cues_all_agree_sv": 0.444,
+   "ball_cue_pairwise_agree": 0.75
+  },
+  "prelabel_bounces": {
+   "points": 51,
+   "det_rate": 0.0,
+   "sv_recall": null,
+   "sv_n": 0,
+   "audio_recall": null,
+   "coverage_600ms": null,
+   "precision_proxy": null,
+   "arc_share": null,
+   "bounce_found": 0,
+   "bounce_sv_agree": null,
+   "bounce_sv_n": 0,
+   "hitter_cue_acc_vs_sv": {},
+   "hitter_cue_n": {},
+   "ball_cues_all_agree_sv": null,
+   "ball_cue_pairwise_agree": null
+  }
+ },
+ "notes": "recall/precision are proxies (no hand ball labels); see module docstring",
+ "point_winner": {
+  "current_s0": {
+   "s0": {
+    "points_with_tracks": 101,
+    "points_with_last_contact": 97,
+    "last_contact_in_window": 97,
+    "geometry_ok": 98,
+    "ball_at_last_contact": 76,
+    "boxes_at_last_contact": 72,
+    "bounce_after_last_contact": 29
+   },
+   "majority": 0.594059405940594,
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.6138613861386139,
+     "acc_51_101": 0.5294117647058824,
+     "acc_1_50": 0.7,
+     "taps99": 95.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.5742574257425742,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.6,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 96.0,
+     "taps999": 97.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.5742574257425742,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.6,
+     "taps99": 96.0,
+     "taps999": 97.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.6138613861386139,
+     "acc_51_101": 0.5294117647058824,
+     "acc_1_50": 0.7,
+     "taps99": 95.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.5742574257425742,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.6,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 96.0,
+     "taps999": 97.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.6039603960396039,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.66,
+     "taps99": 98.0,
+     "taps999": 99.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.594059405940594,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.64,
+     "taps99": 97.0,
+     "taps999": 98.0
+    }
+   }
+  },
+  "own_plain": {
+   "s0": {
+    "points_with_tracks": 101,
+    "points_with_last_contact": 97,
+    "last_contact_in_window": 97,
+    "geometry_ok": 98,
+    "ball_at_last_contact": 21,
+    "boxes_at_last_contact": 21,
+    "bounce_after_last_contact": 29
+   },
+   "majority": 0.594059405940594,
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.5544554455445545,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.56,
+     "taps99": 97.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.6039603960396039,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.66,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.5742574257425742,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.6,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.5544554455445545,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.56,
+     "taps99": 97.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.6039603960396039,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.66,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.6039603960396039,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.66,
+     "taps99": 96.0,
+     "taps999": 97.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.594059405940594,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.64,
+     "taps99": 98.0,
+     "taps999": 99.0
+    }
+   }
+  },
+  "own_plain_own_bounces": {
+   "s0": {
+    "points_with_tracks": 101,
+    "points_with_last_contact": 97,
+    "last_contact_in_window": 97,
+    "geometry_ok": 98,
+    "ball_at_last_contact": 21,
+    "boxes_at_last_contact": 21,
+    "bounce_after_last_contact": 14
+   },
+   "majority": 0.594059405940594,
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.5544554455445545,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.56,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.6039603960396039,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.66,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.5643564356435643,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.58,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.5544554455445545,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.56,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.6039603960396039,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.66,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.6237623762376238,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.7,
+     "taps99": 97.0,
+     "taps999": 98.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 99.0,
+     "taps999": 100.0
+    }
+   }
+  },
+  "own_track": {
+   "s0": {
+    "points_with_tracks": 101,
+    "points_with_last_contact": 97,
+    "last_contact_in_window": 97,
+    "geometry_ok": 98,
+    "ball_at_last_contact": 21,
+    "boxes_at_last_contact": 21,
+    "bounce_after_last_contact": 29
+   },
+   "majority": 0.594059405940594,
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.5346534653465347,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.52,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.594059405940594,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.64,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.5544554455445545,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.56,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.5544554455445545,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.56,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.5346534653465347,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.52,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.594059405940594,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.64,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.6039603960396039,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.66,
+     "taps99": 95.0,
+     "taps999": 96.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 95.0,
+     "taps999": 97.0
+    }
+   }
+  },
+  "own_track_own_bounces": {
+   "s0": {
+    "points_with_tracks": 101,
+    "points_with_last_contact": 97,
+    "last_contact_in_window": 97,
+    "geometry_ok": 98,
+    "ball_at_last_contact": 21,
+    "boxes_at_last_contact": 21,
+    "bounce_after_last_contact": 15
+   },
+   "majority": 0.594059405940594,
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.594059405940594,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.64,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.594059405940594,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.64,
+     "taps99": 97.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.504950495049505,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.46,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.5841584158415841,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.62,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.594059405940594,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.64,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.6237623762376238,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.7,
+     "taps99": 97.0,
+     "taps999": 99.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.5742574257425742,
+     "acc_51_101": 0.5490196078431373,
+     "acc_1_50": 0.6,
+     "taps99": 98.0,
+     "taps999": 99.0
+    }
+   }
+  }
+ },
+ "privacy": "summary numbers only; per-point data, frames, labels and weights stay on the Mac (private)"
+}

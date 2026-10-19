@@ -338,6 +338,9 @@ def main():
     ap.add_argument("--prelabels", required=True); ap.add_argument("--audio")
     ap.add_argument("--out", required=True); ap.add_argument("--per-point")
     ap.add_argument("--lam", type=float, default=3.0)
+    ap.add_argument("--bounces-from-tracks", action="store_true",
+                    help="use each track npz's own 'bounces' array (t, x, y in source px; e.g. the own ball tracker's physics "
+                    "bounces) instead of the pre-label bounces, for points whose npz has one")
     ap.add_argument("--anchor", choices=("audio", "rally"), default="audio",
                     help="last contact = our last audio hit (v1/v2) or the rally end from the whole-point ball track (pw_rally, S0 v3)")
     ap.add_argument("--hard_rules", action="store_true", help="S6: hard deductions (pw_rules) override S5 where they fire")
@@ -369,9 +372,12 @@ def main():
         npz = os.path.join(a.tracks, f"seg{p['idx']:03d}.npz")
         d = np.load(npz) if os.path.exists(npz) else None
         view = view_at(views, p["end"])
+        bl = bounces
+        if a.bounces_from_tracks and d is not None and "bounces" in d.files:
+            bl = [dict(t=float(b[0]), x=float(b[1]), y=float(b[2])) for b in np.atleast_2d(d["bounces"]) if len(b) == 3]
         rl = RL.rally(d, view, hits, p["start"], p["end"]) if d is not None else None   # rally structure (hard rules)
         tcg = tc_map.get(p["point_no"]) if a.tc_from else (rl["t_last"] if (rl and a.anchor == "rally") else None)
-        f, tc = point_features(p, d, view, hits, bounces, env, tcg) if d is not None else ({}, None)
+        f, tc = point_features(p, d, view, hits, bl, env, tcg) if d is not None else ({}, None)
         rows.append(dict(p=p, f=f, tc=tc, rl=rl, d=d, view=view, flips=ends_flips(sc), srvA=1.0 if p["server"] == "A" else -1.0,
                          y=1.0 if p["winner"] == "A" else 0.0))
     n = len(rows)

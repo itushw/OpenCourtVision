@@ -1,0 +1,804 @@
+{
+ "schema": "ocv.point_winner_s6_rerun.v1",
+ "match": "2026-10-17 doubles",
+ "n_points": 101,
+ "runs": {
+  "A_v2r_audio_s6": "S0 v2r tracks (TrackNet ball), audio last-contact anchor = previous S6 numbers",
+  "B_v3_*": "S0 v3 whole-point tracks (players + TrackNet ball), audio or rally-end (pw_rally) anchor",
+  "C_v3own_*": "S0 v3 players + own ball tracker (r1_all, plain + physics, tools/ball_tracker/track_windows.py); _ownbnc = own physics bounces instead of pre-label bounces"
+ },
+ "note": "S1-S5 fit 1-50/test 51-101 then swap (acc_51_101 = held-out half); S6 hard rules over S5 on all 101. All runs with --hard_rules and the view-0 manual court. Summary only.",
+ "results": {
+  "A_v2r_audio_s6": {
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.594,
+     "acc_51_101": 0.529,
+     "taps99": 93.1,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.614,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 98.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.554,
+     "acc_51_101": 0.569,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.594,
+     "acc_51_101": 0.529,
+     "taps99": 93.1,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.564,
+     "acc_51_101": 0.549,
+     "taps99": 98.0,
+     "taps999": 99.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.594,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 99.0
+    },
+    "US S6 hard rules over S5": {
+     "acc": 0.554,
+     "acc_51_101": null,
+     "taps99": 92.1,
+     "taps999": 96.0
+    },
+    "EU S6 hard rules over S5": {
+     "acc": 0.663,
+     "acc_51_101": null,
+     "taps99": 85.1,
+     "taps999": 88.1
+    }
+   },
+   "hard_rules": {
+    "net": {
+     "fires": 27,
+     "correct": 14,
+     "precision": 0.519
+    },
+    "ace_unreturned": {
+     "fires": 8,
+     "correct": 2,
+     "precision": 0.25
+    },
+    "bounce_out": {
+     "fires": 3,
+     "correct": 2,
+     "precision": 0.667
+    },
+    "bounce_in": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "next_serve_gap": {
+     "fires": 11,
+     "correct": 11,
+     "precision": 1.0
+    },
+    "next_serve_side": {
+     "fires": 4,
+     "correct": 2,
+     "precision": 0.5
+    },
+    "arms_up": {
+     "fires": 1,
+     "correct": 1,
+     "precision": 1.0
+    }
+   }
+  },
+  "B_v3_audio": {
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.584,
+     "acc_51_101": 0.529,
+     "taps99": 93.1,
+     "taps999": 94.1
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.604,
+     "acc_51_101": 0.549,
+     "taps99": 95.0,
+     "taps999": 99.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.594,
+     "acc_51_101": 0.549,
+     "taps99": 95.0,
+     "taps999": 96.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.545,
+     "acc_51_101": 0.451,
+     "taps99": 95.0,
+     "taps999": 96.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.614,
+     "acc_51_101": 0.588,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.584,
+     "acc_51_101": 0.529,
+     "taps99": 93.1,
+     "taps999": 94.1
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.604,
+     "acc_51_101": 0.549,
+     "taps99": 95.0,
+     "taps999": 99.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.594,
+     "acc_51_101": 0.549,
+     "taps99": 95.0,
+     "taps999": 96.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.614,
+     "acc_51_101": 0.588,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.614,
+     "acc_51_101": 0.588,
+     "taps99": 97.0,
+     "taps999": 100.0
+    },
+    "US S6 hard rules over S5": {
+     "acc": 0.614,
+     "acc_51_101": null,
+     "taps99": 95.0,
+     "taps999": 97.0
+    },
+    "EU S6 hard rules over S5": {
+     "acc": 0.644,
+     "acc_51_101": null,
+     "taps99": 91.1,
+     "taps999": 94.1
+    }
+   },
+   "hard_rules": {
+    "net": {
+     "fires": 39,
+     "correct": 22,
+     "precision": 0.564
+    },
+    "bounce_out": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "bounce_in": {
+     "fires": 10,
+     "correct": 8,
+     "precision": 0.8
+    },
+    "next_serve_side": {
+     "fires": 12,
+     "correct": 4,
+     "precision": 0.333
+    },
+    "ace_unreturned": {
+     "fires": 8,
+     "correct": 1,
+     "precision": 0.125
+    },
+    "next_serve_gap": {
+     "fires": 6,
+     "correct": 6,
+     "precision": 1.0
+    },
+    "arms_up": {
+     "fires": 3,
+     "correct": 2,
+     "precision": 0.667
+    }
+   }
+  },
+  "B_v3_rally": {
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 93.1,
+     "taps999": 99.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 97.0,
+     "taps999": 98.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.574,
+     "acc_51_101": 0.549,
+     "taps99": 97.0,
+     "taps999": 98.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.564,
+     "acc_51_101": 0.569,
+     "taps99": 96.0,
+     "taps999": 99.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 93.1,
+     "taps999": 99.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 97.0,
+     "taps999": 98.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.634,
+     "acc_51_101": 0.569,
+     "taps99": 97.0,
+     "taps999": 100.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.564,
+     "acc_51_101": 0.549,
+     "taps99": 97.0,
+     "taps999": 100.0
+    },
+    "US S6 hard rules over S5": {
+     "acc": 0.564,
+     "acc_51_101": null,
+     "taps99": 93.1,
+     "taps999": 96.0
+    },
+    "EU S6 hard rules over S5": {
+     "acc": 0.594,
+     "acc_51_101": null,
+     "taps99": 91.1,
+     "taps999": 94.1
+    }
+   },
+   "hard_rules": {
+    "net": {
+     "fires": 39,
+     "correct": 22,
+     "precision": 0.564
+    },
+    "bounce_out": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "bounce_in": {
+     "fires": 10,
+     "correct": 8,
+     "precision": 0.8
+    },
+    "next_serve_side": {
+     "fires": 12,
+     "correct": 4,
+     "precision": 0.333
+    },
+    "ace_unreturned": {
+     "fires": 8,
+     "correct": 1,
+     "precision": 0.125
+    },
+    "next_serve_gap": {
+     "fires": 6,
+     "correct": 6,
+     "precision": 1.0
+    },
+    "arms_up": {
+     "fires": 1,
+     "correct": 1,
+     "precision": 1.0
+    }
+   }
+  },
+  "C_v3own_audio": {
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.535,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.564,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.554,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.554,
+     "acc_51_101": 0.529,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.535,
+     "acc_51_101": 0.529,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.535,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.564,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.554,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.535,
+     "acc_51_101": 0.529,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.545,
+     "acc_51_101": 0.529,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S6 hard rules over S5": {
+     "acc": 0.535,
+     "acc_51_101": null,
+     "taps99": 91.1,
+     "taps999": 92.1
+    },
+    "EU S6 hard rules over S5": {
+     "acc": 0.584,
+     "acc_51_101": null,
+     "taps99": 87.1,
+     "taps999": 88.1
+    }
+   },
+   "hard_rules": {
+    "bounce_in": {
+     "fires": 8,
+     "correct": 6,
+     "precision": 0.75
+    },
+    "bounce_out": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "ace_unreturned": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "net": {
+     "fires": 10,
+     "correct": 2,
+     "precision": 0.2
+    },
+    "next_serve_gap": {
+     "fires": 12,
+     "correct": 12,
+     "precision": 1.0
+    },
+    "next_serve_side": {
+     "fires": 4,
+     "correct": 4,
+     "precision": 1.0
+    },
+    "arms_up": {
+     "fires": 3,
+     "correct": 2,
+     "precision": 0.667
+    }
+   }
+  },
+  "C_v3own_audio_ownbnc": {
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.535,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.564,
+     "acc_51_101": 0.549,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.545,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.554,
+     "acc_51_101": 0.529,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.545,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.535,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.564,
+     "acc_51_101": 0.549,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.545,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.535,
+     "acc_51_101": 0.529,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.554,
+     "acc_51_101": 0.529,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S6 hard rules over S5": {
+     "acc": 0.545,
+     "acc_51_101": null,
+     "taps99": 91.1,
+     "taps999": 92.1
+    },
+    "EU S6 hard rules over S5": {
+     "acc": 0.594,
+     "acc_51_101": null,
+     "taps99": 87.1,
+     "taps999": 88.1
+    }
+   },
+   "hard_rules": {
+    "bounce_in": {
+     "fires": 3,
+     "correct": 3,
+     "precision": 1.0
+    },
+    "ace_unreturned": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "net": {
+     "fires": 10,
+     "correct": 2,
+     "precision": 0.2
+    },
+    "next_serve_gap": {
+     "fires": 12,
+     "correct": 12,
+     "precision": 1.0
+    },
+    "next_serve_side": {
+     "fires": 4,
+     "correct": 4,
+     "precision": 1.0
+    },
+    "bounce_out": {
+     "fires": 3,
+     "correct": 1,
+     "precision": 0.333
+    },
+    "arms_up": {
+     "fires": 3,
+     "correct": 2,
+     "precision": 0.667
+    }
+   }
+  },
+  "C_v3own_rally": {
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.604,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.574,
+     "acc_51_101": 0.549,
+     "taps99": 94.1,
+     "taps999": 100.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.594,
+     "acc_51_101": 0.549,
+     "taps99": 98.0,
+     "taps999": 99.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.594,
+     "acc_51_101": 0.569,
+     "taps99": 96.0,
+     "taps999": 98.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.604,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 98.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.574,
+     "acc_51_101": 0.549,
+     "taps99": 94.1,
+     "taps999": 100.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.614,
+     "acc_51_101": 0.588,
+     "taps99": 97.0,
+     "taps999": 99.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.634,
+     "acc_51_101": 0.588,
+     "taps99": 97.0,
+     "taps999": 98.0
+    },
+    "US S6 hard rules over S5": {
+     "acc": 0.594,
+     "acc_51_101": null,
+     "taps99": 90.1,
+     "taps999": 91.1
+    },
+    "EU S6 hard rules over S5": {
+     "acc": 0.673,
+     "acc_51_101": null,
+     "taps99": 86.1,
+     "taps999": 87.1
+    }
+   },
+   "hard_rules": {
+    "bounce_in": {
+     "fires": 8,
+     "correct": 6,
+     "precision": 0.75
+    },
+    "bounce_out": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "ace_unreturned": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "net": {
+     "fires": 10,
+     "correct": 2,
+     "precision": 0.2
+    },
+    "next_serve_gap": {
+     "fires": 12,
+     "correct": 12,
+     "precision": 1.0
+    },
+    "next_serve_side": {
+     "fires": 4,
+     "correct": 4,
+     "precision": 1.0
+    },
+    "arms_up": {
+     "fires": 2,
+     "correct": 2,
+     "precision": 1.0
+    }
+   }
+  },
+  "C_v3own_rally_ownbnc": {
+   "stages": {
+    "US S1 L2 alone": {
+     "acc": 0.604,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "US S2 L1+L2 rule core": {
+     "acc": 0.564,
+     "acc_51_101": 0.529,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "US S3 + L4 score/serve prior": {
+     "acc": 0.614,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 98.0
+    },
+    "US S4 + L3 reactions": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "US S5 fusion + calibration": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 97.0,
+     "taps999": 99.0
+    },
+    "EU S1 L2 alone": {
+     "acc": 0.604,
+     "acc_51_101": 0.549,
+     "taps99": 99.0,
+     "taps999": 100.0
+    },
+    "EU S2 L1+L2 rule core": {
+     "acc": 0.564,
+     "acc_51_101": 0.529,
+     "taps99": 96.0,
+     "taps999": 100.0
+    },
+    "EU S3 + L4 score/serve prior": {
+     "acc": 0.614,
+     "acc_51_101": 0.549,
+     "taps99": 96.0,
+     "taps999": 98.0
+    },
+    "EU S4 + L3 reactions": {
+     "acc": 0.584,
+     "acc_51_101": 0.549,
+     "taps99": 97.0,
+     "taps999": 100.0
+    },
+    "EU S5 fusion + calibration": {
+     "acc": 0.604,
+     "acc_51_101": 0.549,
+     "taps99": 98.0,
+     "taps999": 99.0
+    },
+    "US S6 hard rules over S5": {
+     "acc": 0.584,
+     "acc_51_101": null,
+     "taps99": 91.1,
+     "taps999": 92.1
+    },
+    "EU S6 hard rules over S5": {
+     "acc": 0.644,
+     "acc_51_101": null,
+     "taps99": 87.1,
+     "taps999": 88.1
+    }
+   },
+   "hard_rules": {
+    "bounce_in": {
+     "fires": 3,
+     "correct": 3,
+     "precision": 1.0
+    },
+    "ace_unreturned": {
+     "fires": 4,
+     "correct": 3,
+     "precision": 0.75
+    },
+    "net": {
+     "fires": 10,
+     "correct": 2,
+     "precision": 0.2
+    },
+    "next_serve_gap": {
+     "fires": 12,
+     "correct": 12,
+     "precision": 1.0
+    },
+    "next_serve_side": {
+     "fires": 4,
+     "correct": 4,
+     "precision": 1.0
+    },
+    "bounce_out": {
+     "fires": 3,
+     "correct": 1,
+     "precision": 0.333
+    },
+    "arms_up": {
+     "fires": 2,
+     "correct": 2,
+     "precision": 1.0
+    }
+   }
+  }
+ }
+}
