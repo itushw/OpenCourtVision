@@ -104,6 +104,10 @@ CAMERA = dict(
                                                       # the clip falls back to safe_plan (never hangs: P059/P062/P082 600 s+)
     locked_wide=False,                                # v4.7 broadcast grammar (16:9): the full source frame, no pans at all
     safe_hold_s=0.6,                                  # v4.7 safe_plan: a framing key is held this long around its contact
+    planner="l1",                                     # v4.8: "l1" = l1_plan (one convex LP, Grundmann L1-optimal path);
+                                                      # "gate" = the v4.3-v4.6 gate_plan loop (kept for comparison)
+    l1_w=(10.0, 1.0, 100.0), l1_w_target=0.05,        # v4.8: |v|, |a|, |jerk| weights (Grundmann et al. 2011) + target pull
+    l1_w_gate=1000.0,                                 # v4.8: per-px penalty for a framing constraint that cannot hold
 )
 
 
@@ -1175,6 +1179,122 @@ def locked_wide_plan(boxes, ball_xy, contacts, t0, fps, SW=3840, SH=2160, cfg=CA
                 server_check=chk, planner="locked_wide")
 
 
+def rts_smooth(z, fps, q=50.0, r=400.0):
+    """Constant-velocity Kalman filter + Rauch-Tung-Striebel smoother over a 1-D series with gaps (NaN = no
+    measurement): the robust target for l1_plan (gap filling included). q: process noise (px/s^2)^2, r: measurement
+    noise px^2. -> smoothed positions (n,), the first/last measurement held outside the measured span."""
+    z = np.asarray(z, float); n = len(z); ok = np.isfinite(z)
+    if not ok.any(): return np.full(n, np.nan)
+    dt = 1.0 / fps
+    F = np.array([[1, dt], [0, 1]]); Q = q * np.array([[dt ** 4 / 4, dt ** 3 / 2], [dt ** 3 / 2, dt ** 2]]); H = np.array([[1.0, 0.0]])
+    xs = np.zeros((n, 2)); Ps = np.zeros((n, 2, 2)); xp = np.zeros((n, 2)); Pp = np.zeros((n, 2, 2))
+    x = np.array([z[ok][0], 0.0]); P = np.diag([r, 1e4])
+    for k in range(n):
+        if k: x = F @ x; P = F @ P @ F.T + Q
+        xp[k], Pp[k] = x, P
+        if ok[k]:
+            S_ = H @ P @ H.T + r; K = P @ H.T / S_
+            x = x + (K * (z[k] - H @ x)).ravel(); P = (np.eye(2) - K @ H) @ P
+        xs[k], Ps[k] = x, P
+    for k in range(n - 2, -1, -1):
+        C_ = Ps[k] @ F.T @ np.linalg.inv(Pp[k + 1])
+        xs[k] = xs[k] + C_ @ (xs[k + 1] - xp[k + 1]); Ps[k] = Ps[k] + C_ @ (Ps[k + 1] - Pp[k + 1]) @ C_.T
+    return xs[:, 0]
+
+
+def frame_constraints(roles, strk, i_s, n, fps, scale, SW, cw, cfg=CAMERA):
+    """Per-frame hard framing intervals for the crop centre (source px): the hitter at each contact and the receiver
+    at each reception (+-gate_win, rel_margin inside, exactly the role_clip_qa test), the server on every pre-serve
+    frame. -> list of (frame, lo, hi, kind) before intersection."""
+    win = gate_win(fps); m = cfg["rel_margin"] * cw + 2.0; out = []          # +2 px: whole-pixel rendering
+    def add(track, ic, kind, margin):
+        if not track: return
+        for i in range(ic - win, ic + win + 1):
+            if 0 <= i < n and i in track:
+                b = track[i]; X0, X1 = max(0.0, b[0] * scale), min(float(SW), b[1] * scale)
+                out.append((i, X1 - cw / 2 + margin, X0 + cw / 2 - margin, kind))
+    for r in roles:
+        add(r["hitter"], r["i"], "hitter", m)
+        if r.get("receiver") is not None and r.get("recv_t") is not None:
+            add(r["receiver"], int(round(r["i"] + (r["recv_t"] - r["t"]) * fps)), "receiver", m)
+    if i_s is not None:
+        for i, b in strk.items():
+            if 0 <= i <= i_s:
+                out.append((i, b[1] * scale - cw / 2 + 1, b[0] * scale + cw / 2 - 1, "server"))
+    return out
+
+
+def l1_plan(boxes, ball_xy, ball_x, contacts, t0, fps, SW=3840, SH=2160, cfg=CAMERA, scale=3.0, sides=None, kinds=None):
+    """v4.8 virtual cinematographer for 9:16 (Grundmann, Kwatra & Essa 2011, L1-optimal camera paths; the AutoFlip
+    crop formulation): ONE linear program per clip over the crop-centre path x (full source height, so the vertical
+    can never clip and the source edges are plain bounds).
+      minimise  w1 sum|dx| + w2 sum|d2x| + w3 sum|d3x| + w_t sum|x - target| + w_gate * sum(slack)
+      s.t.      cw/2 <= x <= SW - cw/2                          (inside the source frame)
+                |dx| <= pan cap (pan_fast in flight), |d2x| <= pan_acc   (the existing camera caps, hard)
+                lo_i - s_i <= x_i <= hi_i + s_i, s_i >= 0       (hitter / receiver at contact, server pre-serve)
+                pre-serve: monotone (no reversal) and <= preserve_pan_max
+    target = RTS-smoothed ball x (gap-filled). The gate slack is the only soft part, so the LP is always feasible and a
+    positive slack names a contact the 9:16 crop cannot hold (players further apart than the crop): reported, never
+    hidden. HiGHS with time_limit = plan_budget_s; the caller falls back on a timeout."""
+    import scipy.sparse as sps
+    from scipy.optimize import linprog
+    n = len(boxes)
+    roles, strk, chk, i_s = _roles_and_server(boxes, ball_xy, contacts, t0, fps, cfg, sides, kinds)
+    cw0 = float(crop_size(1.0, SH)[0]); cw = np.full(n, cw0); ch = np.full(n, SH)
+    fast = flight_mask(n, fps, t0, sorted(contacts), cfg)
+    tgt = rts_smooth(np.asarray(ball_x, float), fps)
+    if not np.isfinite(tgt).any(): tgt = np.full(n, SW / 2.0)
+    tgt = np.clip(tgt, cw0 / 2, SW - cw0 / 2)
+    cons = frame_constraints(roles, strk, i_s, n, fps, scale, SW, cw0, cfg)
+    w1, w2, w3 = cfg["l1_w"]; wt, wg = cfg["l1_w_target"], cfg["l1_w_gate"]
+    n1, n2, n3, G = n - 1, n - 2, n - 3, len(cons)
+    o1, o2, o3, oe, og = n, n + n1, n + n1 + n2, n + n1 + n2 + n3, n + n1 + n2 + n3 + n
+    N = og + G
+    rows, cols, vals, b = [], [], [], []; r_ = [0]
+    def row(cs, vs, rhs):
+        for c_, v_ in zip(cs, vs): rows.append(r_[0]); cols.append(c_); vals.append(v_)
+        b.append(rhs); r_[0] += 1
+    for k in range(n1):                                   # |dx| <= e1
+        row([k + 1, k, o1 + k], [1, -1, -1], 0); row([k + 1, k, o1 + k], [-1, 1, -1], 0)
+    for k in range(n2):
+        row([k + 2, k + 1, k, o2 + k], [1, -2, 1, -1], 0); row([k + 2, k + 1, k, o2 + k], [-1, 2, -1, -1], 0)
+    for k in range(n3):
+        row([k + 3, k + 2, k + 1, k, o3 + k], [1, -3, 3, -1, -1], 0); row([k + 3, k + 2, k + 1, k, o3 + k], [-1, 3, -3, 1, -1], 0)
+    for k in range(n):                                    # |x - target| <= e
+        row([k, oe + k], [1, -1], tgt[k]); row([k, oe + k], [-1, -1], -tgt[k])
+    for g, (i, lo, hi, _) in enumerate(cons):            # lo - s <= x <= hi + s
+        row([i, og + g], [-1, -1], -lo); row([i, og + g], [1, -1], hi)
+    vmax = np.where(fast, cfg["pan_fast"], cfg["pan_max"]) * cw0 / fps
+    pre_dir = 0
+    if i_s is not None and strk:
+        ks = sorted(strk); c0 = (strk[ks[0]][0] + strk[ks[0]][1]) / 2 * scale; c1 = (strk[ks[-1]][0] + strk[ks[-1]][1]) / 2 * scale
+        pre_dir = 1 if c1 >= c0 else -1
+        vmax[:i_s] = np.minimum(vmax[:i_s], cfg["preserve_pan_max"] * cw0 / fps)
+        for k in range(min(i_s, n1)):                     # monotone pre-serve: no reversal
+            row([k + 1, k], [-pre_dir, pre_dir], 0)
+    amax = cfg["pan_acc"] * cw0 / fps ** 2
+    for k in range(n1):
+        row([k + 1, k], [1, -1], vmax[k + 1]); row([k + 1, k], [-1, 1], vmax[k + 1])
+    for k in range(n2):
+        row([k + 2, k + 1, k], [1, -2, 1], amax); row([k + 2, k + 1, k], [-1, 2, -1], amax)
+    A = sps.csr_matrix((vals, (rows, cols)), shape=(r_[0], N))
+    cost = np.zeros(N); cost[o1:o2] = w1; cost[o2:o3] = w2; cost[o3:oe] = w3; cost[oe:og] = wt; cost[og:] = wg
+    bounds = [(cw0 / 2, SW - cw0 / 2)] * n + [(0, None)] * (N - n)
+    t_ = time.monotonic()
+    res = linprog(cost, A_ub=A, b_ub=np.array(b), bounds=bounds, method="highs",
+                  options={"time_limit": float(cfg.get("plan_budget_s", 20.0))})
+    if res.status == 1: raise PlanTimeout("l1 LP hit the planning budget")
+    if res.status != 0: raise RuntimeError(f"l1 LP failed: {res.message}")
+    x = res.x[:n]; sl = res.x[og:]
+    bad = sorted({round(t0 + cons[g][0] / fps, 2) for g in range(G) if sl[g] > 0.5 and cons[g][3] != "server"})
+    caps = cap_report(x, cw, fps, fast, cfg)
+    return dict(h=np.ones(n), cw=cw.astype(int), ch=ch, cx=x, fast=fast, roles=roles, gates=[], reached=[], caps=caps, iters=1,
+                infeasible=bad, infeasible_pairs=[], lp_error=None, feasible=not bad,
+                source_edge=source_edge_check(roles, scale, SW, fps, t0, cfg), serve_i=i_s, server=strk, server_check=chk,
+                planner="l1_lp", lp_s=round(time.monotonic() - t_, 3), n_constraints=G,
+                slack_px=round(float(sl.max()) if G else 0.0, 1))
+
+
 def plan_clip_capped(boxes, ball_xy, ball_x, contacts, t0, fps, SW=3840, SH=2160, cfg=CAMERA, scale=3.0, roles_qa=None,
                      **kw):
     """v4.7 entry point: locked wide when cfg['locked_wide']; else plan_clip under plan_budget_s, falling back to
@@ -1184,6 +1304,13 @@ def plan_clip_capped(boxes, ball_xy, ball_x, contacts, t0, fps, SW=3840, SH=2160
     if cfg.get("locked_wide"):
         return locked_wide_plan(boxes, ball_xy, contacts, t0, fps, SW, SH, cfg, scale, sides, kinds)
     t_start = time.monotonic()
+    if cfg.get("planner", "l1") == "l1":                 # v4.8: one LP, bounded; fallback safe_plan
+        try:
+            gp = l1_plan(boxes, ball_xy, ball_x, contacts, t0, fps, SW, SH, cfg, scale, sides, kinds)
+        except (PlanTimeout, RuntimeError, ValueError) as e:
+            gp = safe_plan(boxes, ball_xy, contacts, t0, fps, SW, SH, cfg, scale, sides, kinds, why=f"l1: {e}")
+        gp["plan_s"] = round(time.monotonic() - t_start, 2)
+        return gp
     try:
         gp = plan_clip(boxes, ball_xy, ball_x, contacts, t0, fps, SW, SH,
                        dict(cfg, _deadline=t_start + float(cfg.get("plan_budget_s", 20.0))), scale, **kw)
