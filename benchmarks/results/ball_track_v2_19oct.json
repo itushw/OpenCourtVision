@@ -872,5 +872,175 @@
   "crop": 224,
   "weights": "private, not committed"
  },
- "best_cascade": "cas_gap6: heatnet everywhere, WASB (stock tennis weights) + noisy-OR fusion on frames with no physics inlier within +-6 frames (49% of frames)"
+ "best_cascade": "cas_gap6: heatnet everywhere, WASB (stock tennis weights) + noisy-OR fusion on frames with no physics inlier within +-6 frames (49% of frames)",
+ "extended_clips_20oct": {
+  "rule": "clip end = min(last contact + 3.0 s, next point start - 0.3 s); last contact = last SwingVision shot (95/101 points) else last audio contact",
+  "clips_extended": 10,
+  "heldout_extended": 3,
+  "frames_added": 524,
+  "denominators_after": "held-out: 28 last contacts (was 26), 16 final bounces (was 15)",
+  "arms": {
+   "heatnet": {
+    "rec": 0.786,
+    "prec": 0.816,
+    "last": 0.692,
+    "last_hit": 0.308,
+    "bpp": 0.922,
+    "fin": 0.267,
+    "fin_prec": 0.75,
+    "fin_ok": 3,
+    "bounce_pts": 13,
+    "EU_S6_all": 0.683,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.634,
+    "US_S6_ho": 0.608
+   },
+   "heatnet_x": {
+    "rec": 0.797,
+    "prec": 0.819,
+    "last": 0.714,
+    "last_hit": 0.286,
+    "bpp": 0.941,
+    "fin": 0.312,
+    "fin_prec": 0.6,
+    "fin_ok": 3,
+    "bounce_pts": 13,
+    "EU_S6_all": 0.653,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.634,
+    "US_S6_ho": 0.608
+   },
+   "cas_gap6": {
+    "rec": 0.804,
+    "prec": 0.786,
+    "last": 0.692,
+    "last_hit": 0.346,
+    "bpp": 1.039,
+    "fin": 0.4,
+    "fin_prec": 0.5,
+    "fin_ok": 3,
+    "bounce_pts": 16,
+    "EU_S6_all": 0.683,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.634,
+    "US_S6_ho": 0.608
+   },
+   "casg6_x": {
+    "rec": 0.814,
+    "prec": 0.79,
+    "last": 0.714,
+    "last_hit": 0.321,
+    "bpp": 1.059,
+    "fin": 0.438,
+    "fin_prec": 0.429,
+    "fin_ok": 3,
+    "bounce_pts": 16,
+    "EU_S6_all": 0.673,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.624,
+    "US_S6_ho": 0.608
+   },
+   "casg6_x+learned_hits_snap": {
+    "EU_S6_all": 0.673,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.624,
+    "US_S6_ho": 0.608
+   },
+   "heatnet_x+learned_hits_snap": {
+    "EU_S6_all": 0.653,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.624,
+    "US_S6_ho": 0.608
+   },
+   "casg6_x+learned_hits_override": {
+    "EU_S6_all": 0.653,
+    "EU_S6_ho": 0.627,
+    "US_S6_all": 0.604,
+    "US_S6_ho": 0.569
+   },
+   "heatnet_x+learned_hits_override": {
+    "EU_S6_all": 0.644,
+    "EU_S6_ho": 0.608,
+    "US_S6_all": 0.594,
+    "US_S6_ho": 0.549
+   }
+  },
+  "eventnet_hits_plus_physics_bounces": {
+   "heldout_cascade_gap6": {
+    "physics": {
+     "hit_recall": 0.271,
+     "hit_precision": 0.158,
+     "last_contact_hit": 0.321,
+     "last_n": 28,
+     "final_bounce_found": 0.438,
+     "final_bounce_precision": 0.429,
+     "final_bounce_ok": 3,
+     "final_bounce_n": 16,
+     "bounces_per_point": 1.059
+    },
+    "hits_phys": {
+     "hit_recall": 0.305,
+     "hit_precision": 0.4,
+     "last_contact_hit": 0.286,
+     "last_n": 28,
+     "final_bounce_found": 0.438,
+     "final_bounce_precision": 0.429,
+     "final_bounce_ok": 3,
+     "final_bounce_n": 16,
+     "bounces_per_point": 1.059
+    }
+   },
+   "heldout_heatnet": {
+    "physics": {
+     "hit_recall": 0.254,
+     "hit_precision": 0.221,
+     "last_contact_hit": 0.286,
+     "last_n": 28,
+     "final_bounce_found": 0.312,
+     "final_bounce_precision": 0.6,
+     "final_bounce_ok": 3,
+     "final_bounce_n": 16,
+     "bounces_per_point": 0.941
+    },
+    "hits_phys": {
+     "hit_recall": 0.271,
+     "hit_precision": 0.421,
+     "last_contact_hit": 0.25,
+     "last_n": 28,
+     "final_bounce_found": 0.312,
+     "final_bounce_precision": 0.6,
+     "final_bounce_ok": 3,
+     "final_bounce_n": 16,
+     "bounces_per_point": 0.941
+    }
+   },
+   "train_fold_heatnet": {
+    "physics": {
+     "hit_recall": 0.286,
+     "hit_precision": 0.308,
+     "last_contact_hit": 0.241,
+     "last_n": 29,
+     "final_bounce_found": 0.6,
+     "final_bounce_precision": 0.667,
+     "final_bounce_ok": 6,
+     "final_bounce_n": 15,
+     "bounces_per_point": 1.04
+    },
+    "hits_phys": {
+     "hit_recall": 0.443,
+     "hit_precision": 0.244,
+     "last_contact_hit": 0.379,
+     "last_n": 29,
+     "final_bounce_found": 0.6,
+     "final_bounce_precision": 0.667,
+     "final_bounce_ok": 6,
+     "final_bounce_n": 15,
+     "bounces_per_point": 1.04
+    }
+   },
+   "ms_per_frame": 0.36,
+   "protocol": "2-fold: fit on train-point dumps -> score held-out; fit on held-out dumps -> learned last contact for train points (pw refits both halves)"
+  },
+  "pw_learned_last_contact": "snap: rally anchor moves to the nearest learned hit within 0.3 s; override: anchor = last learned hit"
+ }
 }
