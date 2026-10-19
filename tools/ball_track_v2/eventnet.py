@@ -9,6 +9,9 @@ found/precision (first bounce 0.1-2.5 s after the last SV shot within 1.5 m of S
 hybrid tracks with the learned bounces for the point-winner stages. CPU (box); private outputs.
 
   eventnet.py --train_dump DIR --test_dump DIR --model OUT.pt --out RESULT.json [--write_v3 SRC_V3 DST] [--no_audio]
+              [--write_tc TC.json]   # learned last hit per test clip, for the point winner (pw_learned_tc.py)
+Arms scored on the test clips: physics (physics hits + bounces), learned (learned hits + bounces) and hits_phys
+(learned hits + physics bounces: the hybrid).
 """
 import argparse
 import json
@@ -27,7 +30,7 @@ import common as C  # noqa: E402
 from opencourtvision.ball import attention as AT  # noqa: E402
 from opencourtvision.ball import learned as L  # noqa: E402
 
-V = os.environ.get("OCV_VF", "/workspace/vf"); DATA = f"{V}/ballbench/run1/data"; TR = f"{V}/17oct_tracks_v2/seg_r"
+V = os.environ.get("OCV_VF", "/workspace/vf"); DATA = os.environ.get("OCV_DATA", f"{V}/ballbench/run1/data"); TR = f"{V}/17oct_tracks_v2/seg_r"
 SV = json.load(open(f"{V}/ballbench/sv_events_17oct.json"))["points"]
 MAN = json.load(open(f"{V}/ballbench/ocv_phys/tests/fixtures/court_17oct_view0_manual.json"))
 IDX = json.load(open(f"{DATA}/index.json"))["clips"]
@@ -122,7 +125,7 @@ def main():
     ap.add_argument("--train_dump", required=True); ap.add_argument("--test_dump", required=True)
     ap.add_argument("--model", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--no_audio", action="store_true"); ap.add_argument("--no_swing", action="store_true")
-    ap.add_argument("--epochs", type=int, default=60); ap.add_argument("--write_v3", nargs=2)
+    ap.add_argument("--epochs", type=int, default=60); ap.add_argument("--write_v3", nargs=2); ap.add_argument("--write_tc")
     a = ap.parse_args()
     import torch
     torch.set_num_threads(4); torch.manual_seed(0)
@@ -159,7 +162,7 @@ def main():
                 fn += sum(not any(abs(e - g) <= 3 for e in ev) for g in gt)
             sc.append((2 * tp / max(1, 2 * tp + fp + fn), th))
         best[h] = max(sc)[1]
-    Gp, Gl = newG(), newG(); ms = 0.0; nfr = 0; learned_bounces = {}
+    Gp, Gl, Gh = newG(), newG(), newG(); ms = 0.0; nfr = 0; learned_bounces = {}; learned_tc = {}
     for nm in te:
         t = time.perf_counter()
         X, pos, evs, t0 = clip_xy(nm, a.test_dump, env, not a.no_audio)
@@ -170,10 +173,14 @@ def main():
         score(nm, t0, len(pos), pos, [e["i"] for e in evs if e["kind"] == "hit"], [e["i"] for e in evs if e["kind"] == "bounce"], shots, Gp)
         lh = L.pick_events(P[0], best[0]); lb = [k for k in L.pick_events(P[1], best[1]) if np.isfinite(pos[k, 0])]
         score(nm, t0, len(pos), pos, lh, lb, shots, Gl)
+        score(nm, t0, len(pos), pos, lh, [e["i"] for e in evs if e["kind"] == "bounce"], shots, Gh)
+        learned_tc[nm] = dict(idx=IDX[nm]["idx"], t_last=round(t0 + lh[-1] / 30.0, 3) if lh else None, hits=[round(t0 + k / 30.0, 3) for k in lh])
         learned_bounces[nm] = (t0, [(t0 + k / 30.0, float(pos[k, 0]), float(pos[k, 1])) for k in lb])
-    res = dict(thresholds=best, physics=summ(Gp), learned=summ(Gl), ms_per_frame=round(1000 * ms / max(1, nfr), 2),
+    res = dict(thresholds=best, physics=summ(Gp), learned=summ(Gl), hits_phys=summ(Gh), ms_per_frame=round(1000 * ms / max(1, nfr), 2),
                train_clips=len(Xs), test_clips=len(te), audio=not a.no_audio, swing=not a.no_swing)
     json.dump(res, open(a.out, "w"), indent=1); print(json.dumps(res))
+    if a.write_tc:
+        json.dump(dict(note="PRIVATE. Learned last hit per clip (video time).", clips=learned_tc), open(a.write_tc, "w"))
     if a.write_v3:
         src, dst = a.write_v3; os.makedirs(dst, exist_ok=True); S = 3840 / 1280.0
         for f in os.listdir(src):

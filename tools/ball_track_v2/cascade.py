@@ -20,7 +20,7 @@ sys.path.insert(0, os.path.join(HERE, "..", ".."))
 from opencourtvision.ball.fuse import fuse  # noqa: E402
 
 _VF = os.environ.get("OCV_VF", "/workspace/vf")
-DATA = f"{_VF}/ballbench/run1/data"; PL = f"{_VF}/17oct_tracks/prelabel/prelabels.json"
+DATA = os.environ.get("OCV_DATA", f"{_VF}/ballbench/run1/data"); PL = f"{_VF}/17oct_tracks/prelabel/prelabels.json"
 
 
 def escalate_mask(n, conf, hits_k, policy, win=3):

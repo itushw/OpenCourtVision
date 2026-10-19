@@ -20,7 +20,7 @@ from opencourtvision.ball import learned as L  # noqa: E402
 from opencourtvision.ball.fuse import fuse  # noqa: E402
 
 _VF = os.environ.get("OCV_VF", "/workspace/vf")
-DATA = f"{_VF}/ballbench/run1/data"; TR = f"{_VF}/17oct_tracks_v2/seg_r"; AUD = f"{_VF}/ballbench/audio_env_17oct.npy"
+DATA = os.environ.get("OCV_DATA", f"{_VF}/ballbench/run1/data"); TR = f"{_VF}/17oct_tracks_v2/seg_r"; AUD = f"{_VF}/ballbench/audio_env_17oct.npy"
 
 
 def clip_inputs(name, m, src, use, att=True, audio=True, env=None):
