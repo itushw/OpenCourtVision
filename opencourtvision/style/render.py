@@ -8,6 +8,8 @@ import os
 import subprocess
 import tempfile
 
+import numpy as np
+
 from ..ffmpeg import ffmpeg_bin, is_macos
 from .plan import PlanError, validate
 from .preset import asset, font, grade_filter
@@ -155,6 +157,62 @@ def render_clip(src, clip, preset, aspect, work, SW=3840, SH=2160, fps=30, hwacc
     return out
 
 
+def _enc():
+    if is_macos():
+        return ["-c:v", "h264_videotoolbox", "-b:v", "8M"], ["-hwaccel", "videotoolbox"]
+    return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18"], []
+
+
+def render_broadcast_clip(src, clip, preset, aspect, work, SW=3840, SH=2160, fps=30):
+    """Broadcast-grammar clip (reel/camera.py broadcast_plan): each framing segment (wide / follow / reaction / replay)
+    is rendered from the source with its own crop, graded, then the segments are hard-cut into work/seg_<id>.mov.
+    The live segments are contiguous in source time, so the whole point plays once; a replay is appended after it."""
+    from ..reel.camera import crop_render, crop_render_cmds, crop_render_head
+    ow, oh = OUT[aspect]
+    grade = grade_filter(preset)
+    g = ("," + grade) if grade else ""
+    vcodec, hwa = _enc()
+    parts = []
+    fh = font(preset, "names")
+    for k, s in enumerate(clip["framing"]):
+        t0, t1, sp = s["t0"], s["t1"], float(s.get("speed", 1.0))
+        if t1 - t0 < 0.05: continue
+        out = os.path.join(work, f"seg_{clip['id']}_{k}.mov")
+        if s["kind"] == "wide":
+            fc = f"[0:v]{_reframe_filter('16:9', ow, oh, SW, SH)}{g},fps={fps}[v]"
+        elif s["kind"] == "follow":
+            path = s["path"]; n = len(path)
+            cr = crop_render(path - s["cw"] / 2, np.zeros(n), np.full(n, s["cw"]), np.full(n, SH), SW, SH, ow, oh)
+            cmd = os.path.join(work, f"seg_{clip['id']}_{k}.cmd")
+            open(cmd, "w").write("\n".join(crop_render_cmds(cr, fps)))
+            fc = crop_render_head(cr, cmd, SH, fps, 1, ow, oh) + f"[vh];[vh]null{g}[v]"
+        else:
+            x, y, w, h = s["window"]
+            fc = f"[0:v]crop={w}:{h}:{x}:{y},scale={ow}:{oh}:flags=lanczos,setsar=1{g},fps={fps}"
+            if s["kind"] == "replay":
+                tag = f"drawtext={'fontfile=' + fh + ':' if fh else ''}text='REPLAY':fontsize={40 if aspect == '9:16' else 34}:" \
+                      f"fontcolor=0x{preset['palette']['chalk'].lstrip('#').upper()}:x={60 if aspect == '16:9' else 64}:" \
+                      f"y={60 if aspect == '16:9' else 260}:box=1:boxcolor=0x{preset['palette']['night'].lstrip('#').upper()}@0.75:boxborderw=12"
+                mi = "mci" if fps >= 50 else "blend"
+                fc += f",setpts=PTS/{sp:.4f},minterpolate=fps={fps}:mi_mode={mi},{tag}"
+            fc += "[v]"
+        af = "aresample=48000,aformat=channel_layouts=stereo"
+        if abs(sp - 1.0) > 1e-6: af += f",asetpts=PTS-STARTPTS,{_atempo(sp)},volume={float(s.get('gain', 1.0)):.2f}"
+        cmd = ["nice", "-n", "20", ffmpeg_bin(), "-nostdin", "-loglevel", "error", "-y", *hwa,
+               "-ss", f"{t0:.3f}", "-t", f"{t1 - t0:.3f}", "-i", src, "-filter_complex", fc + f";[0:a]{af}[a]",
+               "-map", "[v]", "-map", "[a]", "-r", str(fps), *vcodec, "-pix_fmt", "yuv420p",
+               "-c:a", "aac", "-b:a", "192k", "-ar", "48000", out]
+        subprocess.run(cmd, check=True)
+        parts.append(out)
+    lst = os.path.join(work, f"seg_{clip['id']}.txt")
+    with open(lst, "w") as f:
+        for p_ in parts: f.write(f"file '{p_}'\n")
+    out = os.path.join(work, f"seg_{clip['id']}.mov")
+    subprocess.run([ffmpeg_bin(), "-nostdin", "-loglevel", "error", "-y", "-f", "concat", "-safe", "0", "-i", lst,
+                    "-c", "copy", out], check=True)
+    return out
+
+
 def render_reel(src, plan, preset, out_path, work=None, SW=3840, SH=2160, fps=30, probe=None):
     """Validate the plan, render each whole-point clip, hard-cut concat, burn overlays on the output timeline.
     Returns dict(out, duration_s, slow_mo_count, captions, grade)."""
@@ -178,7 +236,10 @@ def render_reel(src, plan, preset, out_path, work=None, SW=3840, SH=2160, fps=30
     json.dump(plan, open(os.path.join(work, "plan.json"), "w"), indent=1, default=str)
     segs = []
     for c in plan["clips"]:
-        segs.append(render_clip(src, c, preset, plan["aspect"], work, SW, SH, fps))
+        if c.get("framing"):
+            segs.append(render_broadcast_clip(src, c, preset, plan["aspect"], work, SW, SH, fps))
+        else:
+            segs.append(render_clip(src, c, preset, plan["aspect"], work, SW, SH, fps, cx_frac=float(c.get("cx_frac", 0.5))))
     # concat (hard cuts; short audio crossfade)
     concat = os.path.join(work, "concat.txt")
     with open(concat, "w") as f:

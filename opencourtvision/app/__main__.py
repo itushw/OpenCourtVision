@@ -37,10 +37,36 @@ def main(argv=None):
     g.add_argument("--on", action="store_true"); g.add_argument("--off", action="store_true"); g.add_argument("--delete", action="store_true")
     p = sub.add_parser("quality"); p.add_argument("video")
     p = sub.add_parser("tiers")
+    p = sub.add_parser("highlights", help="one-click Highlights only: reel (9:16 + 16:9) + best clips, no scoring")
+    p.add_argument("video"); p.add_argument("--out", help="output folder (default: <video>_highlights next to it)")
+    p.add_argument("--sport", default="tennis", choices=("tennis", "padel", "pickleball"))
+    p.add_argument("--preset", default="social", choices=("social", "recruiting"),
+                   help="social: 9:16 + 16:9 reel and clips; recruiting: 3-5 min 16:9 coach cut with a title card")
+    p.add_argument("--style", default="vamos_clean_v1"); p.add_argument("--title", help="intro line, e.g. 'Genetes · Ibiza'")
+    p.add_argument("--focus", help="9:16 crop: center (default), near, far, auto, or a 0-1 x position")
+    p.add_argument("--aspect", action="append", choices=("9:16", "16:9"), help="social only; default both")
+    p.add_argument("--no-motion", action="store_true", help="audio only (skip the low-res live-play check)")
+    p.add_argument("--region"); p.add_argument("--work")
+    p.add_argument("--name"); p.add_argument("--class-year"); p.add_argument("--ranking", help="e.g. 'UTR 9.5'")
+    p.add_argument("--contact", help="email / phone shown on the recruiting title card")
+    p.add_argument("--mute", action="store_true", help="recruiting: silent audio track")
+    p.add_argument("--camera", default="broadcast", choices=("broadcast", "static"),
+                   help="social: broadcast grammar (wide rally, reaction close-up, starred replays) or a static crop")
+    p.add_argument("--star", default="", help="social: comma list of clip ranks you starred (slow-mo replay, max 2)")
 
     A = ap.parse_args(argv)
     if A.cmd == "tiers": return _out(catalogue())
     if A.cmd == "quality": return _out(quality.analyse(A.video))
+    if A.cmd == "highlights":
+        import contextlib
+
+        from . import highlights as hl_mod
+        with contextlib.redirect_stdout(sys.stderr):
+            r = hl_mod.run(A.video, out=A.out, sport=A.sport, preset=A.preset, style=A.style, focus=A.focus, title=A.title,
+                           aspects=tuple(A.aspect or ("9:16", "16:9")), motion=not A.no_motion, region=A.region, work=A.work,
+                           profile=dict(name=A.name, class_year=A.class_year, ranking=A.ranking, contact=A.contact), mute=A.mute,
+                           camera=A.camera, star=[int(k) for k in A.star.split(",") if k.strip()])
+        return _out(r)
     if A.cmd == "analyze":
         doc = analyze_mod.analyze(A.video, A.work, final=A.final, mode=A.mode, teams=A.teams,
                                   sport=A.sport, labels=A.labels, region=A.region)

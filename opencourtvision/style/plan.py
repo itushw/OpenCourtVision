@@ -29,7 +29,9 @@ class PlanError(ValueError):
 
 
 def clip_score(p):
-    """Audio + structure + user score of one point (no tracking terms)."""
+    """Audio + structure + user score of one point (no tracking terms). A caller-ranked point (Highlights only:
+    app/highlights.rank, audio + rules) carries its own rank_score, used as is."""
+    if p.get("rank_score") is not None: return round(float(p["rank_score"]) + (4.0 if p.get("favorite") else 0.0), 3)
     dur = p["last_hit"] - p["first_hit"]
     return round(p["hits"] + 0.5 * dur + 0.3 * max(0.0, p.get("react", 0.0)) + (4.0 if p.get("favorite") else 0.0), 3)
 
@@ -84,7 +86,7 @@ def _verified_final(final, replay_final):
     return bool(final) and final == replay_final
 
 
-def plan_reel(points, preset, aspect="9:16", match=None, max_points=8, max_s=80.0, music=False):
+def plan_reel(points, preset, aspect="9:16", match=None, max_points=8, max_s=80.0, music=False, keep_pct=60):
     """points: session points (dicts: id, A, B, first_hit, last_hit, hits, react, favorite, winner, winner_verified,
     state (ScoreState before the point or None), state_verified, sources). match: dict(sport, format (ScoringFormat),
     teams (user first), date, final (user-entered), final_replayed (rules engine), user_team)."""
@@ -95,7 +97,8 @@ def plan_reel(points, preset, aspect="9:16", match=None, max_points=8, max_s=80.
     provenance_check([{"sources": p.get("sources", ["audio"])} for p in pts])
     if not pts: raise PlanError("no points to plan")
     sc = {p["id"]: clip_score(p) for p in pts}
-    p60 = float(np.percentile(list(sc.values()), 60)) if len(pts) >= 5 else -1
+    # keep_pct: quality floor among the given points (Highlights only pre-selects its best clips and passes 0)
+    p60 = float(np.percentile(list(sc.values()), keep_pct)) if len(pts) >= 5 and keep_pct > 0 else -1e9
     keep = [p for p in pts if sc[p["id"]] >= p60]            # quality over quantity (spec §0.1)
     last = max(pts, key=lambda p: p["first_hit"])
     show_result = match is not None and _verified_final(match.get("final"), match.get("final_replayed"))

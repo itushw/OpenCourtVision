@@ -1126,3 +1126,104 @@ def framing_checks(clips, pct_far_out, cfg=CAMERA, server_out_max=3):
                                failing=edge),
         far_partner_check=dict(**{"pass": pct_far_out is not None and pct_far_out <= 100 * cfg["far_out_max"] + 1e-9},
                                rule=f"far-side player out of frame on <= {cfg['far_out_max']:.0%} of frames", pct=pct_far_out))
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Broadcast grammar for Highlights only (Antony, 19 Oct: Wimbledon / US Open). No ball track, no player ID: positions
+# come from low-res regional motion energy (app/highlights.py motion pass), contacts from audio hits.
+#   16:9  rally: locked full-court wide shot (no pans at all) from the clip start to last hit + split_after_last_s;
+#         then a hard cut to a tight reaction crop (react_zoom) on the most animated spot after the point (a proxy for
+#         the winner: point-winner logic is not run in this mode) until the clip end; then, only on a starred point
+#         (R-SLOW: <= 2 per reel, user-verified, never slower than 0.45x), a slow-mo replay of the last shot at
+#         replay_zoom (2-4x) around the hitter; then back to wide for the next serve.
+#   9:16  rally: smooth follow of the hitter at full height (contacts = audio hits, contact x = motion hot spot at the
+#         hit) through plan_pan / follow_pan, i.e. the existing pan, acceleration and reversal caps; then the same
+#         reaction close-up and starred replay.
+BROADCAST = dict(split_after_last_s=1.0, react_zoom=2.0, replay_zoom=2.5, replay_pre_s=1.2, replay_post_s=0.6,
+                 replay_speed=0.5, replay_gain=0.35, key_win=(-0.6, 0.3), react_win=(0.5, 2.5), blur_cells=4.0,
+                 max_replays=2, min_zoom=2.0, max_zoom=4.0)
+
+
+def hot_spot(E, blur=BROADCAST["blur_cells"]):
+    """(x, y) fractions of the strongest motion blob in an energy map E (h, w) or a stack (k, h, w); None if flat."""
+    from scipy.ndimage import gaussian_filter
+    E = np.asarray(E, float)
+    if E.ndim == 3: E = E.sum(0)
+    if E.size == 0 or E.max() <= 0: return None
+    S = gaussian_filter(E, blur)
+    y, x = np.unravel_index(int(np.argmax(S)), S.shape)
+    return (x + 0.5) / S.shape[1], (y + 0.5) / S.shape[0]
+
+
+def window_spot(times, maps, t0, t1):
+    """Hot spot of the motion maps whose sample time is in [t0, t1] (None when no sample falls inside)."""
+    times = np.asarray(times, float)
+    m = (times >= t0) & (times <= t1)
+    return hot_spot(np.asarray(maps)[m]) if m.any() else None
+
+
+def tight_window(cx, cy, zoom, SW, SH, aspect="16:9"):
+    """Crop (x, y, w, h) in source px for a zoom (relative to the full-height shot of that aspect), centred on the
+    fractions cx, cy and clamped inside the frame. Even sizes."""
+    zoom = float(np.clip(zoom, 1.0, BROADCAST["max_zoom"]))
+    if aspect == "9:16":
+        h = SH / zoom; w = h * 9 / 16
+    else:
+        w = SW / zoom; h = w * 9 / 16
+        if h > SH: h = SH; w = h * 16 / 9
+    w, h = int(w) // 2 * 2, int(h) // 2 * 2
+    x = int(np.clip(cx * SW - w / 2, 0, SW - w)); y = int(np.clip(cy * SH - h / 2, 0, SH - h))
+    return x, y, w, h
+
+
+def follow_path(sample_t, sample_x, hits, t0, t1, fps, SW, SH, cfg=CAMERA):
+    """Per-frame 9:16 crop centre (source px) for [t0, t1] at full height, following the hitter under the camera caps.
+    sample_t / sample_x: motion hot-spot x (fraction) per motion sample; hits: audio contact times."""
+    n = max(2, int(round((t1 - t0) * fps)))
+    ts = t0 + np.arange(n) / fps
+    cw = int(crop_size(1.0, SH)[0])
+    st, sx = np.asarray(sample_t, float), np.asarray(sample_x, float) * SW
+    if len(st) == 0:
+        return np.full(n, SW / 2.0), cw
+    target = np.interp(ts, st, sx)
+    hs = [h for h in hits if t0 <= h <= t1]
+    hx = [float(np.interp(h, st, sx)) for h in hs]
+    plan = plan_pan(target, fps, t0, hs, hx, cw_def=cw, SH=SH, cfg=cfg)
+    x = follow_pan(plan["planned"], np.full(n, float(cw)), cw, fps, plan["fast"], None, cfg)
+    return np.clip(x, cw / 2, SW - cw / 2), cw
+
+
+def broadcast_plan(clip, motion, aspect, SW, SH, fps, starred=False, cfg=BROADCAST, camera_cfg=CAMERA):
+    """Framing segments for one whole-point clip: list of dicts(kind, t0, t1, speed, window | path).
+    motion: dict(t=sample times, x=hot-spot x per sample, maps=(k, h, w) energy maps) or None (then wide / centred)."""
+    a, b, last = clip["a"], clip["b"], clip["last_hit"]
+    split = min(b - 0.8, last + cfg["split_after_last_s"])
+    segs = []
+    if aspect == "9:16" and motion is not None:
+        path, cw = follow_path(motion["t"], motion["x"], clip.get("hits_t", ()), a, split, fps, SW, SH, camera_cfg)
+        segs.append(dict(kind="follow", t0=a, t1=split, speed=1.0, path=path, cw=cw))
+    elif aspect == "9:16":
+        segs.append(dict(kind="tight", t0=a, t1=split, speed=1.0, window=tight_window(0.5, 0.5, 1.0, SW, SH, aspect)))
+    else:
+        segs.append(dict(kind="wide", t0=a, t1=split, speed=1.0))
+    react = window_spot(motion["t"], motion["maps"], last + cfg["react_win"][0], last + cfg["react_win"][1]) if motion else None
+    rx, ry = react or (0.5, 0.6)
+    segs.append(dict(kind="reaction", t0=split, t1=b, speed=1.0, window=tight_window(rx, ry, cfg["react_zoom"], SW, SH, aspect)))
+    if starred:
+        key = window_spot(motion["t"], motion["maps"], last + cfg["key_win"][0], last + cfg["key_win"][1]) if motion else None
+        kx, ky = key or (rx, ry)
+        speed = max(0.45, float(cfg["replay_speed"]))
+        z = float(np.clip(cfg["replay_zoom"], cfg["min_zoom"], cfg["max_zoom"]))
+        segs.append(dict(kind="replay", t0=max(a, last - cfg["replay_pre_s"]), t1=min(b, last + cfg["replay_post_s"]),
+                         speed=speed, window=tight_window(kx, ky, z, SW, SH, aspect), gain=cfg["replay_gain"]))
+    return segs
+
+
+def broadcast_check(clips, cfg=BROADCAST):
+    """R-SLOW for replays: <= max_replays (and <= 2) per reel, only on starred (user-verified) points, >= 0.45x."""
+    reps = [(c, s) for c in clips for s in c.get("framing", ()) if s["kind"] == "replay"]
+    if len(reps) > min(2, cfg["max_replays"]): raise ValueError(f"R-SLOW: {len(reps)} replays > 2")
+    for c, s in reps:
+        if not c.get("starred"): raise ValueError("R-SLOW: replay on a point the user did not star")
+        if s["speed"] < 0.45 - 1e-9: raise ValueError("R-SLOW: replay slower than 0.45x")
+    return True
