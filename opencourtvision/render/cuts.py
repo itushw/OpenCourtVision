@@ -108,6 +108,14 @@ def cut_segment(video, s, out, tag=None):
     return out
 
 
+def pause_spans(s):
+    """[A, B] minus the segment's chained pauses (editloop/smart.py); one span when there are none."""
+    out, a = [], s["A"]
+    for p0, p1 in sorted(s.get("pauses") or ()):
+        if a < p0 < p1 < s["B"]: out.append((a, p0)); a = p1
+    return out + [(a, s["B"])]
+
+
 def concat(files, listfile, out, tag=()):
     with open(listfile, "w") as f:
         f.writelines(f"file '{os.path.abspath(p)}'\n" for p in files)
@@ -127,7 +135,12 @@ def render(video, segs, hl, workdir, outdir, name="Match", threads=3):
         s = segs[i]
         o = os.path.join(sd, f"p{i + 1:03d}_{s['A']:.3f}.mp4")
         if not os.path.exists(o):
-            cut_segment(video, s, o, tag)
+            spans = pause_spans(s)
+            if len(spans) == 1:
+                cut_segment(video, s, o, tag)
+            else:                                  # chained rally: jump cut over the mid-rally pause(s)
+                sub = [cut_segment(video, dict(A=a, B=b), f"{o[:-4]}_{k}.mp4", tag) for k, (a, b) in enumerate(spans)]
+                concat(sub, f"{o[:-4]}.txt", o, tag)
         return o
 
     with ThreadPoolExecutor(threads) as ex:

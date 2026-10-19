@@ -54,6 +54,20 @@ def apply_cues(points, cues, rallies=None, start=0.0, sets=None):
     return [q for q in pts if cues.activity(q["t0"], q["t1"] + 1.0) >= p["idle_min"]]
 
 
+def admit_candidates(points, cues, rallies=None, start=0.0, sets=None):
+    """EU only (flags.motion_boundaries): steps (1) and (3) of apply_cues without the fault attach, for the smart
+    segmenter, which merges faults itself."""
+    p = cues.p
+    pts = list(points)
+    if rallies is not None:
+        base = [q for q in pts if "structure" not in q["sources"]]
+        _, add = gap_fill(base, rallies, start, sets, {"single_amp": p["fill_single_amp"]})
+        keep = [q for q in add if cues.activity(q["t0"] - 1.0, q["t1"] + 3.0) >= p["fill_min"]]
+        for q in keep: q["sources"] = set(q["sources"]) | {"motion_energy"}
+        pts = sorted(base + keep, key=lambda x: x["t0"])
+    return [q for q in pts if cues.activity(q["t0"], q["t1"] + 1.0) >= p["idle_min"]]
+
+
 def live_gate(points, cues):
     """US-safe use of motion ('807/'160 design intent): motion only says whether play is live. Whole clips during which
     the court is idle are dropped; no clip is added, split, merged or trimmed, and every boundary stays audio-derived."""

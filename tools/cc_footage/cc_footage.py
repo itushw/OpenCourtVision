@@ -695,6 +695,8 @@ def prelabel(base, r, path, args):
     json.dump(dict(video=os.path.basename(path), play_start_s=round(start, 2), play_end_s=round(end, 2), lead_in_trimmed_s=round(start, 2),
                    method="audio hits + warmup_cutoff (tuned on tennis doubles); start = first match rally - 4 s pre-roll", evidence=ev,
                    ffmpeg_trim_hint=f"-ss {start:.2f} -to {end:.2f} (stream copy snaps to keyframes)"), open(os.path.join(out, "trim.json"), "w"), indent=1, default=str)
+    kind = video_kind([g for g in R if g["t0"] >= start], start, dur, qa)
+    qa.update(kind)
     reasons = []
     if qa["vertical"]: reasons.append("vertical video")
     if not qa.get("fixed_camera", True): reasons.append("moving camera / edited (contact-sheet frames disagree)")
@@ -714,7 +716,8 @@ def prelabel(base, r, path, args):
     qa.update(court_detected=court.get("detected", False), court_line_support=court.get("line_support"), court_reproj_err_px=court.get("reproj_err_px_median"))
     if reasons:
         qa.update(usable=False, failure_notes="; ".join(reasons + notes), rally_count=len(rallies))
-        json.dump(dict(video_id=vid, court=court, rallies=[]), open(os.path.join(out, "prelabels.json"), "w"), indent=1)
+        json.dump(dict(video_id=vid, court=court, rallies=[], video_kind=kind["video_kind"], label_mode=kind["label_mode"]),
+                  open(os.path.join(out, "prelabels.json"), "w"), indent=1)
         json.dump(qa, open(os.path.join(out, "qa.json"), "w"), indent=1); return qa
     # 4 ball + players per rally window: rallies run in parallel on the performance cores (one process each, VideoToolbox
     #   decode at 1280 px / <= 30 fps, engine-v2 BallEngine with TrackNetV3 re-acquire on MPS when available)
@@ -778,6 +781,7 @@ def prelabel(base, r, path, args):
         w = csv.writer(f); w.writerow(["rally", "track_id", "t_s", "x0", "y0", "x1", "y1", "court_x_m", "court_y_m"]); w.writerows(player_rows)
     json.dump(dict(schema="vamos-prelabel-v0", video_id=vid, sport=sport, video=os.path.relpath(path, base), width=W, height=H, fps=fps_src,
                    analysis=dict(width=aw, height=ah, fps=fps_a), trim="trim.json", court=court, rallies=out_r,
+                   video_kind=kind["video_kind"], label_mode=kind["label_mode"], mode_reasons=kind["mode_reasons"],
                    files=dict(ball="ball.csv", players="players.csv", contact_sheet="contact_sheet.jpg", court_check="court_check.jpg"),
                    note="machine pre-labels, all unverified: contacts = audio onsets; bounces = image-y reversals away from contacts; "
                         "players = moving-blob IoU tracks (static players are missed); ball = engine-v2 BallEngine live-ball positions (TrackNetV3 "
@@ -801,6 +805,47 @@ def prelabel(base, r, path, args):
     return qa
 
 
+FULL_MATCH_MIN_S = 20 * 60     # shorter uploads are tagged partial even when the rally pattern looks like match play
+
+
+def video_kind(rallies, start, dur, qa=None):
+    """full_match vs partial_or_practice for the label pass (pure; audio rally groups only, no decode). Uses the app's
+    mode suggestion (opencourtvision.editloop.modes.suggest_mode): a video it would not score as a match, an upload
+    shorter than FULL_MATCH_MIN_S, or an edited / moving-camera video is partial_or_practice and gets label_mode
+    "rallies" (rally boundaries only, no point winners or score)."""
+    from opencourtvision.editloop.modes import suggest_mode
+    sug = suggest_mode(rallies, start, dur)
+    reasons = list(sug["reasons"])
+    if dur is not None and dur < FULL_MATCH_MIN_S: reasons.append(f"short upload ({dur / 60:.0f} min < {FULL_MATCH_MIN_S // 60} min)")
+    if qa and qa.get("fixed_camera") is False: reasons.append("edited / moving camera (highlight upload?)")
+    full = not reasons
+    return dict(video_kind="full_match" if full else "partial_or_practice", label_mode="match" if full else "rallies",
+                mode_reasons=reasons, mode_evidence=sug["evidence"])
+
+
+def retag(base):
+    """Add video_kind / label_mode to existing pre-labels from their saved audio contacts (no decode, cheap)."""
+    n = 0
+    for sp in SPORT_ORDER:
+        d = os.path.join(base, "prelabels", sp)
+        if not os.path.isdir(d): continue
+        for vid in sorted(os.listdir(d)):
+            qp, pp, tp = (os.path.join(d, vid, f) for f in ("qa.json", "prelabels.json", "trim.json"))
+            if not (os.path.exists(qp) and os.path.exists(pp)): continue
+            qa, pl = json.load(open(qp)), json.load(open(pp))
+            start = json.load(open(tp)).get("play_start_s", 0.0) if os.path.exists(tp) else 0.0
+            R, prev = [], None
+            for g in pl.get("rallies", []):
+                ts = [c["t"] for c in g.get("contacts", [])]
+                if not ts: continue
+                R.append(dict(t0=ts[0], t1=ts[-1], hits=len(ts), pause_before=(ts[0] - prev) if prev is not None else ts[0])); prev = ts[-1]
+            k = video_kind(R, start, qa.get("duration_s"), qa)
+            qa.update(k); pl.update({x: k[x] for x in ("video_kind", "label_mode", "mode_reasons")})
+            json.dump(qa, open(qp, "w"), indent=1); json.dump(pl, open(pp, "w"), indent=1); n += 1
+    write_qa_summary(base)
+    return n
+
+
 def write_qa_summary(base):
     rows = []
     for sp in SPORT_ORDER:
@@ -813,7 +858,7 @@ def write_qa_summary(base):
     cols = ["sport", "video_id", "channel", "singles_doubles", "resolution", "fps", "duration_s", "usable", "fixed_camera", "vertical",
             "overlay_suspect", "music_suspect", "court_detected", "court_line_support", "court_reproj_err_px", "rally_count", "mean_rally_len_s",
             "mean_contacts_per_rally", "ball_detect_rate", "player_track_continuity", "mean_moving_players_per_frame", "play_share",
-            "processing_s", "failure_notes"]
+            "processing_s", "video_kind", "label_mode", "failure_notes"]
     with open(os.path.join(base, "prelabels", "qa_summary.csv"), "w", newline="") as f:
         w = csv.DictWriter(f, cols, extrasaction="ignore"); w.writeheader(); w.writerows(rows)
 
@@ -824,7 +869,10 @@ def main():
     ap.add_argument("--dry-run", action="store_true"); ap.add_argument("--no-download", action="store_true")
     ap.add_argument("--no-prelabel", action="store_true"); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--prelabel-file", nargs=2, metavar=("SPORT", "VIDEO"), help="pre-label one local file (test)")
+    ap.add_argument("--retag", action="store_true", help="only add video_kind / label_mode to existing pre-labels (no decode)")
     args = ap.parse_args()
+    if args.retag:
+        print(f"retagged {retag(args.base)} videos"); return
     base = args.base; os.makedirs(base, exist_ok=True)
     signal.signal(signal.SIGTERM, on_term); signal.signal(signal.SIGINT, on_term)
     open(os.path.join(base, "worker.pid"), "w").write(str(os.getpid()))

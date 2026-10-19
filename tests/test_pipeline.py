@@ -36,3 +36,23 @@ def test_cli_help():
     for mod in ("swingcut", "match_start", "reel"):
         r = subprocess.run([sys.executable, "-m", f"opencourtvision.cli.{mod}", "--help"], capture_output=True, text=True)
         assert r.returncode == 0 and "usage" in r.stdout
+
+
+def test_rallies_only_mode_pipeline(clips, tmp_path):
+    work = str(tmp_path / "work")
+    a = add_arguments(argparse.ArgumentParser()).parse_args([clips["match_sim"]["mp4"], "--mode", "rallies", "--work", work,
+                                                             "--reel-order", "rank", "--region", "US"])
+    doc = run(a)
+    assert doc["schema"] == "ocv.rally_list.v1" and doc["mode"] == "rallies" and doc["order"] == "rank"
+    assert doc["n_rallies"] > 0 and sorted(doc["reel"]) == list(range(1, doc["n_rallies"] + 1))
+    assert os.path.exists(os.path.join(work, "rally_list.json"))
+    for f in ("score_timeline.csv", "swingcut_report.json"):       # no score engine output in rallies-only mode
+        assert not os.path.exists(os.path.join(work, f))
+    assert doc["suggestion"]["suggested"] in ("match", "rallies")
+
+
+def test_match_mode_requires_final(tmp_path):
+    import pytest
+    a = add_arguments(argparse.ArgumentParser()).parse_args(["x.mp4", "--work", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        run(a)

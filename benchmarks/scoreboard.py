@@ -64,6 +64,18 @@ def read_intervals(path):
     return [(float(r["start_s"]), float(r["end_s"])) for r in csv.DictReader(open(path))]
 
 
+def read_parts(path):
+    """Optional `parts` column ("a-b;c-d"): a clip shown as several spans (e.g. first-serve fault + point, jump cut).
+    Returns one list of spans per row (the row's [start_s, end_s] when the column is absent or empty)."""
+    if path.endswith(".json"):
+        return None
+    out = []
+    for r in csv.DictReader(open(path)):
+        ps = [tuple(float(v) for v in x.split("_")) for x in (r.get("parts") or "").split(";") if x]
+        out.append(ps or [(float(r["start_s"]), float(r["end_s"]))])
+    return out
+
+
 def played_rally(h):
     """Hits inside a labelled point -> (serve contact, last contact) of the played rally: split at pauses > SERVE_GAP and
     take the run with the most hits (ties: the later run, e.g. the second serve of a double fault). This skips a first-serve
@@ -121,13 +133,24 @@ def contacts(L, hits, sv_shots=None, offset=2.0, snap=0.4):
     return out
 
 
-def stage_metrics(L, preds, hits, ct=None):
+WINDOW_PAD = 0.5
+
+
+def match_windows(pts, pidx, ct, preds, pad=WINDOW_PAD):
+    """Match clips to points by the played window [serve - pad, last contact + pad] (falls back to the labelled span when
+    a point has no contacts). Label spans often wrap an earlier fault or 40 s of walking, so span-overlap matching can
+    pair the fault clip with the point and then count the real rally clip as a non-point: one miss counted twice."""
+    win = [(ct[i][0] - pad, ct[i][1] + pad) if i in ct else t for i, t in zip(pidx, pts)]
+    return match(win, preds)
+
+
+def stage_metrics(L, preds, hits, ct=None, parts=None, matcher="window"):
     segs = L.segments
     pidx = [i for i, s in enumerate(segs) if s.kind == "point"]
     pts = [(segs[i].start, segs[i].end) for i in pidx]
     ct = ct if ct is not None else contacts(L, hits)
     xs = [(s.start, s.end) for s in segs if s.kind == "non_point"]
-    m = match(pts, preds)
+    m = match_windows(pts, pidx, ct, preds) if matcher == "window" else match(pts, preds)
     used = set(m.values())
     non = 0
     for j, p in enumerate(preds):
@@ -144,8 +167,9 @@ def stage_metrics(L, preds, hits, ct=None):
             cs += p[0] > fh - SERVE_PRE
             cc += p[1] < lh + CELEB
             w = (fh - LEAD, lh + TAIL)
-            dead.append((p[1] - p[0]) - ov(p, w))
-        lens.append(p[1] - p[0])
+            spans = parts[j] if parts else [p]
+            dead.append(sum((q[1] - q[0]) - ov(q, w) for q in spans))
+        lens.append(sum(q[1] - q[0] for q in (parts[j] if parts else [p])))
     n = len(m)
     return dict(n_pred=len(preds), recall=n / len(pts), precision=n / len(preds), found=n, n_points=len(pts),
                 start_err_med=statistics.median(abs(v) for v in se), start_err_mean=statistics.mean(se),
@@ -222,10 +246,10 @@ def main():
     hits = sorted(t for r in json.load(open(a.hits)) for t in r.get("times", []))
     shots = read_sv_shots(a.sv_xlsx) if a.sv_xlsx else None
     ct = contacts(L, hits, shots)
-    stages = {"sv": stage_metrics(L, read_intervals(a.sv_clips), hits, ct), "ours": stage_metrics(L, read_intervals(a.ours), hits, ct)}
+    stages = {"sv": stage_metrics(L, read_intervals(a.sv_clips), hits, ct), "ours": stage_metrics(L, read_intervals(a.ours), hits, ct, read_parts(a.ours))}
     for p in a.pred:
         k, v = p.split("=", 1)
-        stages[k] = stage_metrics(L, read_intervals(v), hits, ct)
+        stages[k] = stage_metrics(L, read_intervals(v), hits, ct, read_parts(v))
     svw = sv_winner_and_overlay(L, json.load(open(a.sv_fixture))["points"])
     md = table(L, stages, svw, {"E": a.milestone_e, "S": a.milestone_s})
     print(md)

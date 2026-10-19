@@ -19,7 +19,10 @@ from .utils import StageTimer, hms
 
 def add_arguments(ap):
     ap.add_argument("video", help="match video (fixed camera, with audio)")
-    ap.add_argument("--final", required=True, help='final score, e.g. "6-4 6-3"')
+    ap.add_argument("--final", help='final score, e.g. "6-4 6-3" (required in match mode)')
+    ap.add_argument("--mode", choices=("match", "rallies"), default="match",
+                    help="match: score engine + points; rallies: rallies-only (practice, drills, partial clips), no score keeping")
+    ap.add_argument("--reel-order", choices=("length", "rank"), default="length", help="rallies mode: reel order (no won/lost weighting)")
     ap.add_argument("--work", help="cache/output dir (default: <video dir>/../work)")
     ap.add_argument("--teams", nargs=2, default=["Team A", "Team B"], help="team labels (reserved for reports)")
     ap.add_argument("--stt", action="store_true", help="transcribe score callouts with mlx-whisper (Apple Silicon)")
@@ -33,10 +36,11 @@ def add_arguments(ap):
     ap.add_argument("--story", action="store_true", help="rank points into story beats (work/story.json) and use them for highlights")
     ap.add_argument("--hl", type=int, default=12, help="max number of highlight points")
     ap.add_argument("--hl_max", type=float, default=240, help="max highlights duration (s)")
-    ap.add_argument("--segmenter", choices=("e1", "legacy"), default="e1",
+    ap.add_argument("--segmenter", choices=("smart", "e1", "legacy"), default="smart",
                     help="e1: audio-only point segmentation (+E3 gap fill), padding never merges points (eng notes §2.8.7); legacy: old merge rule")
     ap.add_argument("--region", choices=("US", "UK", "ES", "ROW"), help="region profile (default env OCV_BUILD_REGION or ROW; a US-variant build is always US)")
-    ap.add_argument("--motion", help="motion-energy npz for the vision rally-cue fallback (used only with OCV_VISION_RALLY_CUES=1)")
+    ap.add_argument("--motion", help="motion-energy npz: the live-play keep/drop gate (US smart segmenter, on by default) and "
+                    "the vision rally-cue fallback (OCV_VISION_RALLY_CUES=1)")
     return ap
 
 
@@ -89,7 +93,10 @@ def run(A):
     os.makedirs(W, exist_ok=True)
     P = lambda f: os.path.join(W, f)  # noqa: E731
     T = StageTimer()
-    sets = parse_final(A.final)
+    mode = getattr(A, "mode", "match") or "match"
+    if mode == "match" and not A.final:
+        raise SystemExit("--final is required in match mode (or use --mode rallies)")
+    sets = parse_final(A.final) if mode == "match" else None
 
     with T("1 audio"):
         w = P("audio_16k.wav")
@@ -110,19 +117,27 @@ def run(A):
         json.dump(R, open(P("rallies.json"), "w"))
     with T("4 warmup cutoff"):
         start, ev = warmup_cutoff(R, A.start)
+    from .editloop.modes import suggest_mode
+    suggestion = suggest_mode(R, start, duration(A.video))
+    if suggestion["suggested"] != mode:
+        print(f"[mode] {mode} selected; suggested: {suggestion['suggested']} ({'; '.join(suggestion['reasons']) or 'consistent match'})")
+    if mode == "rallies":
+        return run_rallies(A, W, P, T, le, bg, lb, start, suggestion)
     with T("5 callouts (STT)"):
         C = transcribe_callouts(R, start, w, W, A.model, run_stt=A.stt)
     with T("6 points+games"):
         KF = keyframes(A.video, P("keyframes.txt"))
-        if getattr(A, "segmenter", "legacy") == "e1":
+        if getattr(A, "segmenter", "legacy") in ("e1", "smart"):
             from .editloop.build import flags as edit_flags
             from .editloop.segment import segment_match
             fl = edit_flags(getattr(A, "region", None))
             cues = None
-            if fl.vision_rally_cues and getattr(A, "motion", None):
+            smart_seg = getattr(A, "segmenter", "e1") == "smart"
+            if getattr(A, "motion", None) and (fl.vision_rally_cues or (smart_seg and fl.live_gate and not fl.motion_boundaries)):
                 from .editloop.motion import MotionCues
-                cues = MotionCues.load(A.motion)
-            segs = segment_match(le, bg, start, sets, fl, KF, duration(A.video), cues, A.lead)
+                cues = MotionCues.load(A.motion)          # US smart: keep/drop gate only (live_gate, on by default)
+            segs = segment_match(le, bg, start, sets, fl, KF, duration(A.video), cues, A.lead, lb=lb,
+                                 smart=getattr(A, "segmenter", "e1") == "smart")
         else:
             segs = build_segments(R, start, KF, duration(A.video), A.lead, A.tail, A.merge_gap)
         games = assign_changeovers(segs, sets, hms)
@@ -167,7 +182,7 @@ def run(A):
     chk["changeover_pattern_ok"] = len(ends) == len(games["changeover_after_games"]) and all(60 < v < 720 for v in spans)
     chk["scoreboard_ok"] = chk["callouts_matched"] >= 0.6 * len(tl) and not chk["discrepancies"]
     cf = found_callouts(C, start)
-    rep = dict(match_start_s=start, match_start_hms=hms(start), warmup_evidence=ev, games=games, checks=chk, n_callouts=len(cf),
+    rep = dict(mode="match", mode_suggestion=suggestion, match_start_s=start, match_start_hms=hms(start), warmup_evidence=ev, games=games, checks=chk, n_callouts=len(cf),
                callouts=cf[:200], highlights=[(i + 1, hms(segs[i]["A"]), round(segs[i]["B"] - segs[i]["A"], 1), why[i]) for i in hl],
                cut_total_s=round(sum(s["B"] - s["A"] for s in segs), 1), stage_times_s=T.times)
     json.dump(rep, open(P("swingcut_report.json"), "w"), indent=1, default=str)
@@ -176,3 +191,26 @@ def run(A):
         T.times["7 render (lossless)"] = render(A.video, segs, hl, W, A.render, A.name)
         print("[7 render]", T.times["7 render (lossless)"], "s")
     return rep
+
+
+def run_rallies(A, W, P, T, le, bg, lb, start, suggestion):
+    """Rallies-only mode: smart rally boundaries + dead-space trim, rally list + reel; no score engine, no point winner,
+    no game/set state, no score prompts or taps. US build: audio only (motion cues ignored)."""
+    from .editloop.build import flags as edit_flags
+    from .editloop.modes import rallies_only, rally_list
+    fl = edit_flags(getattr(A, "region", None))
+    cues = None
+    if fl.variant != "us" and fl.vision_rally_cues and getattr(A, "motion", None):
+        from .editloop.motion import MotionCues
+        cues = MotionCues.load(A.motion)
+    with T("6 rallies"):
+        KF = keyframes(A.video, P("keyframes.txt"))
+        segs = rallies_only(le, bg, lb, start, fl, KF, duration(A.video), cues)
+    doc = rally_list(segs, os.path.basename(A.video), fl.name, getattr(A, "reel_order", "length"), suggestion)
+    doc.update(start_s=start, stage_times_s=T.times)
+    json.dump(doc, open(P("rally_list.json"), "w"), indent=1, default=float)
+    print(json.dumps({k: v for k, v in doc.items() if k != "rallies"}, indent=1, default=float))
+    if A.render:
+        order = [i - 1 for i in doc["reel"]]
+        T.times["7 render (lossless)"] = render(A.video, [segs[i] for i in order], [], W, A.render, A.name + " - rallies")
+    return doc

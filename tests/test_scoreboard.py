@@ -48,3 +48,14 @@ def test_point_features_rows(tmp_path):
     assert rows[1]["streak_before"] == {"A": 1, "B": 0}
     assert all(r["score_after"]["pts"] != r["score_before"]["pts"] or r["score_after"]["games"] != r["score_before"]["games"]
                or r["score_after"]["sets"] != r["score_before"]["sets"] for r in rows)
+
+
+def test_window_matcher_does_not_count_one_miss_twice():
+    from types import SimpleNamespace as NS
+    L = NS(segments=[NS(kind="point", start=0.0, end=40.0)])                  # label wraps a fault at 2 s, rally at 30 s
+    preds = [(1.0, 20.0), (29.0, 36.0)]                                         # fault clip (more span overlap), rally clip
+    ct = {0: (30.0, 33.0)}
+    old = stage_metrics(L, preds, [], ct, matcher="label")
+    new = stage_metrics(L, preds, [], ct)
+    assert old["cut_celebration"] == 1 and old["non_points"] == 1               # label matcher: fault clip "cuts" the point
+    assert new["cut_serve"] == 0 and new["cut_celebration"] == 0 and new["found"] == 1

@@ -36,6 +36,9 @@ class Profile:
     voice_edits: bool = True          # Legal Q2: players' spoken score calls are user input (shipped 05:41)
     score_checks: float = 0.1         # Legal Q3: score-check prompts on the one shown state (shipped 05:41)
     suggested_fixes: bool = True      # ONE proposed backward fix, applied only on user approval (Antony via Legal, 05:28)
+    # 18 Oct (MD for Antony): with a motion file, the live-play gate is on by default. Keep/drop whole clips only (an idle
+    # court drops a clip); it never moves a boundary, so US boundaries stay audio-only (N rules, '807/'160).
+    live_gate: bool = True
 
 
 # Positional fields: name, variant, score_in_selection, vision_rank_features, typed_filters_tracking, multi_phone,
@@ -63,7 +66,7 @@ def flags(region=None, **over):
     p = PROFILES.get(region, ROW)
     if built_variant() == "us" or p.variant == "us":
         p = US
-        over = {k: v for k, v in over.items() if k in ("vision_rally_cues", "gap_fill", "voice_edits", "suggested_fixes", "score_checks")}
+        over = {k: v for k, v in over.items() if k in ("vision_rally_cues", "gap_fill", "voice_edits", "suggested_fixes", "score_checks", "live_gate")}
     if built_variant() != "full":
         over.pop("scorer", None)
     if os.environ.get("OCV_VISION_RALLY_CUES") == "1": over.setdefault("vision_rally_cues", True)

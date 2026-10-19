@@ -105,15 +105,31 @@ def attach_faults(points, p=None):
     return out
 
 
-def segment_match(le, bg, start, sets, flags, KF=None, dur=None, cues=None, lead=4.0, steps=None):
+def segment_match(le, bg, start, sets, flags, KF=None, dur=None, cues=None, lead=4.0, steps=None, lb=None, smart=False):
     """E1 (+E3 if flags.gap_fill) (+fault attach) (+motion cues if flags.vision_rally_cues and cues given) -> clips.
-    `steps`, if a dict, receives the intermediate point lists by step name (for evaluation)."""
+    smart=True (needs lb): evidence-based boundaries and non-point rejection (editloop/smart.py) instead of fixed
+    padding; same motion rules (EU admission, US live gate only). `steps`, if a dict, receives the intermediate point
+    lists by step name (for evaluation)."""
     from .provenance import check
     P, R = audio_points(le, bg, start)
     if steps is not None: steps["E1"] = P
     if flags.gap_fill:
         P, _ = gap_fill(P, R, start, sets)
         if steps is not None: steps["E1+E3"] = P
+    if smart:
+        if lb is None: raise ValueError("smart boundaries need the broadband loudness lb")
+        from .smart import finish, smart_points
+        if flags.vision_rally_cues and cues is not None and getattr(flags, "motion_boundaries", False):
+            from .motion import admit_candidates
+            P = admit_candidates(P, cues, R, start, sets)
+            if steps is not None: steps["+motion_admit"] = P
+        S, rej = smart_points(P, le, bg, lb, sets)
+        if (flags.vision_rally_cues or getattr(flags, "live_gate", False)) and cues is not None \
+                and not getattr(flags, "motion_boundaries", False):
+            from .motion import live_gate
+            S = live_gate(S, cues)                  # US: drops whole idle-court clips only; boundaries stay audio
+        if steps is not None: steps["+smart"] = S; steps["rejected"] = rej
+        return check(finish(S, KF, dur), flags.allowed_sources)
     if flags.vision_rally_cues and cues is not None and getattr(flags, "motion_boundaries", False):
         from .motion import apply_cues
         P = apply_cues(P, cues, R, start, sets)
