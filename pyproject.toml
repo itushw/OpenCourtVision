@@ -16,7 +16,8 @@ dependencies = ["numpy>=1.24", "scipy>=1.10"]
 [project.optional-dependencies]
 reel = ["opencv-python>=4.8"]
 stt = ["mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'"]
-tracknet = ["torch>=2.2"]
+tracknet = ["torch>=2.2"]                                      # BSD-3; TrackNetV3 weights via ocv-fetch-weights
+ball = ["torch>=2.2", "opencv-python>=4.8", "gdown>=5"]        # ball engine v2 (gdown: MIT, Drive download)
 pose = ["mediapipe>=0.10", "opencv-python>=4.8"]                # Apache-2.0; model downloaded at runtime
 pose-mac = ["pyobjc-framework-Vision>=10; sys_platform == 'darwin'", "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'"]
 swingvision = ["openpyxl>=3.1"]                                    # MIT; reading SwingVision exports
@@ -31,6 +32,9 @@ ocv-pose = "opencourtvision.cli.pose:main"
 ocv-eval = "opencourtvision.cli.eval:main"
 ocv-sv-audit = "opencourtvision.importers.swingvision:main"
 ocv = "opencourtvision.cli.ocv:main"
+ocv-bench-ball = "opencourtvision.cli.bench_ball:main"
+ocv-label-ball = "opencourtvision.cli.label_ball:main"
+ocv-fetch-weights = "opencourtvision.cli.fetch_weights:main"
 
 [tool.setuptools.packages.find]
 include = ["opencourtvision*"]
@@ -38,6 +42,7 @@ include = ["opencourtvision*"]
 [tool.ruff]
 line-length = 160
 target-version = "py310"
+extend-exclude = ["opencourtvision/ball/_vendor"]   # third-party code kept byte-identical to upstream
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]

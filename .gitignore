@@ -35,8 +35,12 @@ concat.txt
 *.log
 benchmarks/data/
 
-# Models / weights
+# Models / weights (downloaded at runtime into $OCV_CACHE, never committed)
 models/
+*.zip
+*.npy
+*.ckpt
+*.tar
 *.pt
 *.pth
 *.onnx
@@ -61,6 +65,11 @@ dist/
 
 # third-party match exports (never commit real data)
 *.xlsx
+
+# real ball labels and court calibrations of private matches (keep in your work dir)
+labels/ball/*.csv
+labels/ball/*_sheets/
+calib/
 
 # Private match labels never go in git (tests build synthetic labels in tests/synth_labels.py)
 tests/fixtures/point_labels_*.json

@@ -1,8 +1,17 @@
 # Third-party notices
 
-OpenCourtVision is proprietary. **No third-party source code is vendored in this repository.** The items below are
-either optional runtime dependencies (installed by the user, not redistributed) or publications whose ideas were
+OpenCourtVision is proprietary. Third-party source code in this repository is limited to the permissively licensed
+items under "Vendored or ported code" below, each with its licence text alongside. Everything else is either an
+optional runtime dependency (installed by the user, not redistributed) or a publication/project whose ideas were
 reimplemented independently.
+
+## Vendored or ported code
+
+| Component | Upstream | Licence | Where | What |
+|---|---|---|---|---|
+| TrackNetV3 network definition | github.com/qaz812345/TrackNetV3 @ 6eda442 (2026-09-03), Copyright (c) 2024 qaz812345 | MIT | `opencourtvision/ball/_vendor/tracknetv3/` (`model.py` unmodified, `LICENSE`) | `TrackNet` / `InpaintNet` modules. Pre/post-processing (median background, 512×288 input, heatmap blobs) reimplemented in `ball/tracknet3.py`. |
+| TrackNetV3 checkpoints (`TrackNet_best.pt`, `InpaintNet_best.pt`) | same repository (Google Drive link in its README) | MIT (repository licence; covers the released checkpoints) | **not in the repo**: downloaded at runtime by `ocv-fetch-weights tracknetv3` into `$OCV_CACHE/tracknetv3`, SHA-256 verified | Trained on badminton (shuttlecock) data; used for re-acquiring a lost ball. |
+| Bounce clean-up (court locality + ~400 ms temporal dedup) | github.com/philippdubach/tennis-vision @ a501953 (2026-05-01), `events/player_tracker.py::mask_ball_track_to_broadcast`, `events/court_filter.py`, Copyright (c) 2026 Philipp Dubach | MIT | `opencourtvision/ball/bounce.py::clean_bounces` (ported and adapted to our `CourtGate`), licence in `opencourtvision/ball/LICENSE.tennis-vision` | Drop bounces > 2 m outside the court; keep the earliest of bounces closer than 400 ms. |
 
 ## Optional runtime dependencies
 
@@ -14,7 +23,8 @@ reimplemented independently.
 | Apple Vision (VNDetectHumanBodyPoseRequest) via pyobjc | macOS system framework; pyobjc MIT | `--backend apple-vision` | |
 | umap-learn | BSD-3-Clause | optional syllable map | falls back to PCA |
 | mlx-whisper | MIT | `--stt` | |
-| torch | BSD-3-Clause | optional TrackNet | TrackNet weights are not shipped; check their licence before use |
+| torch | BSD-3-Clause | ball engine v2 (TrackNetV3), optional reel TrackNet | weights are downloaded at runtime, never committed |
+| gdown | MIT | `ocv-fetch-weights` (optional) | Google Drive download of the TrackNetV3 checkpoints; falls back to urllib |
 
 **Deliberately excluded:** Ultralytics YOLO / YOLO-Pose (AGPL-3.0) and keypoint-MoSeq (Harvard non-commercial licence).
 
@@ -22,4 +32,8 @@ reimplemented independently.
 
 - P. Wang & N. Christie, "Federer, Syllable by Syllable" (2026), https://pwang724.github.io/federer/. Code repository not publicly available, so no licence. Ideas only.
 - C. J. Wei, "Automated Video-Based Analytics Framework for Tennis Doubles", arXiv:2507.02906. Repository github.com/jiaawe/tennis-prediction has no licence file. The taxonomy and labelling rules come from the paper text.
+- iroblesrazzaq/RallyClip (github.com/iroblesrazzaq/RallyClip): no licence file, so **no code, weights or data are
+  used**. Its pose + audio point segmentation is a benchmark target and an idea source for our planned point detector.
+- yo-WASSUP/Good-Tennis and yastrebksv/TennisProject: run only outside this repository as benchmark baselines for
+  `ocv-bench-ball` (Good-Tennis depends on Ultralytics, AGPL-3.0); nothing is copied or imported.
 - C. Weinreb et al., "Keypoint-MoSeq", Nature Methods (2024), doi:10.1038/s41592-024-02318-2. Cited for the "syllable" concept only. Our segmenter is different (k-means + sticky Viterbi).

@@ -88,6 +88,25 @@ over a blurred fill) when players don't fit even at full height during a fast ne
 and gets no caption when the trigger does not pass. TrackNet weights are **not** shipped; point
 `--tracknet` at a checkout that provides `model.BallTrackerNet` and `model_best.pt`.
 
+### Ball engine v2 *(Step 1 of the engine rewrite; `opencourtvision/ball/`)*
+
+```bash
+pip install -e ".[ball]"                     # torch + opencv + gdown
+ocv-fetch-weights tracknetv3                 # TrackNetV3 checkpoints (MIT) -> ~/.cache/opencourtvision/tracknetv3, SHA-256 checked
+ocv-bench-ball --video match.mp4 --sv shots.xlsx --clips clips.json --calib court_calib.json --out work/bench
+ocv-label-ball template --video match.mp4 --start 139.2 --end 149 --clip 16 --prefill work/bench/engine_clip16.csv \
+    --out labels/ball/clip16.csv             # then fill/check it (contact sheets, or `ocv-label-ball click` on a Mac)
+```
+
+`BallEngine` (`ball/tracker.py`) searches HSV ball candidates only inside a Kalman-predicted window, size-gates them
+(6.54–6.86 cm at that depth, minor axis), runs full-frame TrackNetV3 (MPS on Apple silicon, CUDA, else CPU) only to
+re-acquire a lost ball, fuses both with the reel camera's per-frame confidence (`reel.ball.frame_confidence`), then
+keeps only **live** balls (`ball/live.py`): ballistic or bouncing motion with low fit residuals, a contact (audio hit
+within ±80 ms near a player, or a velocity reversal), above our court plus margin, not static, not rolling. Bounces are
+cleaned with tennis-vision's rules (≤ 1 per 400 ms, ≤ 2 m off court). Every rejected tracklet carries its reasons.
+`ocv-bench-ball` reports proxy metrics (event-time agreement with SwingVision and audio hits, false-track rate, fps)
+until labelled frames exist, then precision/recall against `labels/ball/*.csv`. Weights are never committed.
+
 ### `ocv-pose`: pose, strokes and mechanics *(WIP)*
 
 ```bash
@@ -167,6 +186,7 @@ flowchart LR
 | `opencourtvision/importers/` | `swingvision.py`: SwingVision export → reference Events, plausibility audit (`ocv-sv-audit`) |
 | `windows.py`, `stages.py` | hit windows, stage layout and content-hash stage cache |
 | `opencourtvision/reel/` | `ball.py`: detection, tracking, crop path, zoom, optional TrackNet. `reel.py`: moments → 9:16 reel |
+| `opencourtvision/ball/` | ball engine v2: TrackNetV3 (vendored MIT model), ROI/Kalman HSV tracker, size and court gates, live-ball filter, bounces, proxy metrics |
 | `opencourtvision/pipeline.py` | wires the stages for `ocv-swingcut` |
 | `opencourtvision/cli/` | thin argparse entry points |
 | `opencourtvision/synthetic.py` | synthetic clips for tests and benchmarks |
@@ -190,6 +210,25 @@ match start (match_sim): truth 281.48 s | warmup_cutoff 281.48 s (err +0.0 s, co
 Known weaknesses that this exposes: recall drops sharply at low SNR (`hits_noisy`), and the standalone rhythm
 estimator fires early when its 5-minute window still overlaps the warmup. Improving either is a good first task.
 
+### Ball engine v2: proxy benchmark (17 Oct 2026 match, SwingVision 960×540 export, box CPU)
+
+**Proxy numbers, not accuracy**: no ball frames are labelled yet. "Detected" = any ball position within ±150 ms of a
+SwingVision shot time (Video Time + 2.00 s, clips aligned to the match clock on our audio hits) or of our audio hit;
+"after hits" = share of frames 0–600 ms after each hit with a ball; "false tracks" = output tracklets that are static,
+slow/rolling or off our court. SwingVision draws a yellow ball trail on its export, which every detector can latch on
+to. 3 clips (31 s, 18 SV shots), where the two external baselines were also run (outside this repo):
+
+| variant | SV shots | audio hits | after hits | false tracks | fps |
+|---|---|---|---|---|---|
+| engine v2 (live output) | 83 % | 75 % | 51 % | 0 % | 38 |
+| engine v2 before live filter | 94 % | 90 % | 69 % | 14 % | 38 |
+| old reel HSV tracker | 72 % | 65 % | 35 % | 6 % | 407 |
+| TrackNetV3 every frame | 94 % | 75 % | 62 % | 23 % | 25 |
+| yastrebksv TrackNet (TennisProject) | 100 % | 100 % | 73 % | 0 % | 1.5 |
+| Good-Tennis YOLO ball | 100 % | 100 % | 71 % | 42 % | 8.9 |
+
+Reproduce with `ocv-bench-ball` (see `ocv-bench-ball --help`); fps were measured on a shared 8-core box under load.
+
 ## Status
 
 | Part | Status |
@@ -198,6 +237,7 @@ estimator fires early when its 5-minute window still overlaps the warmup. Improv
 | Callout score tracking | Works for clear English/Spanish calls; mixed-language and noisy speech need work |
 | Story/shot finder | WIP: multimodal ranking in progress (see feature branches) |
 | Ball-follow reel | WIP: HSV+motion tracker (+ optional TrackNet); coverage varies with lighting and ball colour |
+| Ball engine v2 | New: ROI tracker + TrackNetV3 re-acquire + live-ball filter. Proxy-benchmarked on one real match (SwingVision 960×540 export), no labelled ball frames yet |
 | Pose/stroke analysis, label schema, eval | New. Tested on synthetic data only, not yet on real footage |
 | Padel, 4-player doubles tracking | Not started (see `ROADMAP.md`, `.github/ISSUE_SEED/`) |
 

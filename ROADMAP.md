@@ -23,7 +23,10 @@
 
 > "you should be able to identify in such a way where commonalities can rule out different players' outfits and physical features to identify who's who. and also have a way to follow the ball efficiently. it's a yellow ball that is the same size"
 
-Design only; not built yet. Apache-2.0/MIT code only (no BoxMOT, no Ultralytics).
+Apache-2.0/MIT code only (no BoxMOT, no Ultralytics). **Status (Oct 2026):** part 2 (ball) is built as ball engine v2
+(`opencourtvision/ball/`, branch `feature/engine-v2`): colour + motion candidates, size gate, ROI/Kalman search,
+TrackNetV3 re-acquire, audio-contact fusion and a live-ball filter, with proxy metrics in `ocv-bench-ball`. The
+acceptance metrics below still need labelled ball frames (`ocv-label-ball`). Part 1 (who's who) is next.
 
 **1. Who's who in doubles**
 
@@ -54,7 +57,9 @@ Design only; not built yet. Apache-2.0/MIT code only (no BoxMOT, no Ultralytics)
 ## Known gaps (honest status)
 
 - All accuracy numbers so far come from **synthetic** data. No real labelled footage has been evaluated yet (that is M1).
-- Ball tracking is an HSV+motion heuristic with variable coverage. TrackNet weights are not shipped.
+- Ball engine v2 exists but is only proxy-benchmarked (no labelled ball frames yet); its TrackNetV3 weights are the
+  upstream badminton checkpoints (not fine-tuned on tennis); thresholds are first guesses; contacts are audio-only
+  until player boxes exist. The reel still uses the old HSV tracker.
 - Pose tracks one player per run, and forehand/backhand assumes the near-end player. 4-player tracking does not exist yet.
 - Detection recall drops sharply in noisy audio, and the standalone match-start estimator fires early.
 - Direction, formation, outcome and in/out are schema and eval only. No predictor exists for them yet.
