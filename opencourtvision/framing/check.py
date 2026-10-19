@@ -23,7 +23,7 @@ CHECK = dict(
     EDGE_FRAC=0.005,        # a corner closer than this (share of width/height) to the frame edge counts as cut off
     DRIFT_FRAC=0.01,        # camera_moved when visible court points moved > 1% of the frame diagonal (~7 px at 640x360)
     ROLL_DEG=4.0,           # horizon roll above this -> level the phone
-    FAR_DEPTH_MIN=0.0025,   # far-half depth scale (frame heights per court metre at the far baseline) below -> too low
+    ELEV_MIN_DEG=3.5,       # viewing elevation at the far baseline below this -> phone too low (17 Oct setup: 5.3-5.6 deg)
     ZONE_X=(-4.0, COURT_W + 4.0), ZONE_Y=(-6.5, COURT_L + 6.5),   # play zone for counting players (excludes benches)
     WINDOW=20,              # live: frames in the team-presence window (2 s at 10 Hz)
     PRESENT_MIN=0.3,        # live: a side is present if it shows enough players in >= 30% of the window
@@ -66,11 +66,14 @@ def horizon_roll_deg(H):
     return float((ang + 90.0) % 180.0 - 90.0)
 
 
-def far_depth_scale(H, size):
-    """Image px per court metre (along the court) at the far baseline centre, as a share of the frame height."""
-    xy, w = _proj(normalise_H(H), [(COURT_W / 2, COURT_L - 0.5), (COURT_W / 2, COURT_L + 0.5)])
+def far_elevation_deg(H):
+    """Camera elevation seen at the far baseline centre, from foreshortening: a small ground patch looks
+    sin(elevation) times shorter along the line of sight than across it. Independent of resolution and zoom."""
+    c = [(COURT_W / 2, COURT_L - 0.5), (COURT_W / 2, COURT_L + 0.5), (COURT_W / 2 - 0.5, COURT_L), (COURT_W / 2 + 0.5, COURT_L)]
+    xy, w = _proj(normalise_H(H), c)
     if (w <= 0).any(): return 0.0
-    return float(np.hypot(*(xy[1] - xy[0])) / size[1])
+    dy, dx = np.hypot(*(xy[1] - xy[0])), np.hypot(*(xy[3] - xy[2]))
+    return float(np.degrees(np.arcsin(min(1.0, dy / max(dx, 1e-9)))))
 
 
 def geometry_warnings(H, size, p=None):
@@ -90,18 +93,25 @@ def geometry_warnings(H, size, p=None):
     sides = [s for s, (a, b) in SIDES.items() if a in out_c or b in out_c]
     warn = []
     if out_c: warn.append("court_cut_off")
-    roll = horizon_roll_deg(H); depth = far_depth_scale(H, size)
-    low = depth < p["FAR_DEPTH_MIN"]
+    roll = horizon_roll_deg(H); elev = far_elevation_deg(H)
+    low = elev < p["ELEV_MIN_DEG"]
     if abs(roll) > p["ROLL_DEG"] or low: warn.append("too_low_or_tilted")
-    return warn, dict(corners=out_c, sides=sides, edges=sorted(edges)), dict(roll_deg=round(roll, 2), far_depth=round(depth, 5),
+    return warn, dict(corners=out_c, sides=sides, edges=sorted(edges)), dict(roll_deg=round(roll, 2), elevation_deg=round(elev, 2),
                                                                               too_low=bool(low), tilted=bool(abs(roll) > p["ROLL_DEG"]))
+
+
+def _boxes(boxes):
+    """Any box list / array -> (N, >=4) float array of finite boxes (NaN rows dropped)."""
+    if boxes is None or np.size(boxes) == 0: return np.zeros((0, 4))
+    b = np.asarray(boxes, float)
+    b = b.reshape(-1, b.shape[-1])
+    return b[np.isfinite(b[:, :4]).all(1)]
 
 
 def players_by_side(H, boxes, p=None):
     """Count people whose feet (box bottom centre) stand in the play zone, per half. boxes: (N, >=4) x0,y0,x1,y1[,conf]."""
     p = {**CHECK, **(p or {})}
-    b = np.asarray(boxes if boxes is not None else np.zeros((0, 4)), float).reshape(-1, np.shape(boxes)[-1] if np.size(boxes) else 4)
-    b = b[np.isfinite(b[:, :4]).all(1)] if len(b) else b
+    b = _boxes(boxes)
     if not len(b): return dict(near=0, far=0)
     feet = np.c_[(b[:, 0] + b[:, 2]) / 2, b[:, 3]]
     Hi = np.linalg.inv(normalise_H(H))
@@ -182,9 +192,8 @@ class FramingChecker:
         from ..ball.geometry import transfer_homography
         img = _to_bgr(gray)
         mask = np.full(img.shape[:2], 255, np.uint8)
-        for b in (np.asarray(boxes, float).reshape(-1, np.shape(boxes)[-1]) if boxes is not None and np.size(boxes) else []):
-            if np.isfinite(b[:4]).all():
-                x0, y0, x1, y1 = (int(round(v)) for v in b[:4]); mask[max(0, y0 - 4):y1 + 4, max(0, x0 - 4):x1 + 4] = 0
+        for b in _boxes(boxes):
+            x0, y0, x1, y1 = (int(round(v)) for v in b[:4]); mask[max(0, y0 - 4):y1 + 4, max(0, x0 - 4):x1 + 4] = 0
         H, info = transfer_homography(self.ref, img, self.H_lock, mask=mask, min_inliers=25)
         return H, info
 
