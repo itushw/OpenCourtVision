@@ -171,11 +171,11 @@ def stage_metrics(L, preds, hits, ct=None, parts=None, matcher="window"):
             dead.append(sum((q[1] - q[0]) - ov(q, w) for q in spans))
         lens.append(sum(q[1] - q[0] for q in (parts[j] if parts else [p])))
     n = len(m)
-    return dict(n_pred=len(preds), recall=n / len(pts), precision=n / len(preds), found=n, n_points=len(pts),
-                start_err_med=statistics.median(abs(v) for v in se), start_err_mean=statistics.mean(se),
-                end_err_med=statistics.median(abs(v) for v in ee), end_err_mean=statistics.mean(ee),
+    return dict(n_pred=len(preds), recall=n / len(pts), precision=n / len(preds) if preds else 0.0, found=n, n_points=len(pts),
+                start_err_med=statistics.median(abs(v) for v in se) if se else None, start_err_mean=statistics.mean(se) if se else None,
+                end_err_med=statistics.median(abs(v) for v in ee) if ee else None, end_err_mean=statistics.mean(ee) if ee else None,
                 cut_serve=cs, cut_celebration=cc, n_with_hits=len(dead), dead_s=statistics.mean(dead) if dead else None,
-                non_points=non, non_points_on_x=on_x, clip_len=statistics.mean(lens))
+                non_points=non, non_points_on_x=on_x, clip_len=statistics.mean(lens) if lens else None)
 
 
 def sv_winner_and_overlay(L, sv):
