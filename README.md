@@ -2,14 +2,16 @@
 
 Multimodal tools that fuse **audio and vision** to turn a fixed-camera tennis match recording (phone on the fence,
 SwingVision-style setups, or any 4K camera) into the outputs below. No single signal is trusted on its own: hits, bounces,
-point boundaries and the score are only accepted when independent audio and visual evidence agree.
+point boundaries and labels are only *verified* when independent audio and visual evidence agree (see the verify gate).
 
-- **Point detection (audio + vision)**: ball-hit transients in the 1.5–6 kHz band fused with ball tracking and player movement; a point ends only when the signals agree it is over.
+- **Point detection (audio + vision)**: ball-hit transients in the 1.5–6 kHz band fused with ball tracking, wrist-speed peaks and player movement; a point ends only when the signals agree it is over.
 - **Automatic warmup / match-start detection**: finds where the continuous warmup hitting ends and the first serve starts.
 - **Lossless 4K cuts**: keyframe-snapped point segments, stream-copied (no video re-encode). You get a "points only" cut and a highlights cut.
 - **Highlights**: long rallies and loud crowd/player reactions, or story beats (see below).
 - **Score tracking (multi-signal)**: spoken score callouts (English and Spanish) are one input alongside serve order, side and the point winner from video; disagreements are flagged, never silently fixed.
 - **Ball-follow 9:16 reel**: tracks the ball and pans a vertical crop over the 4K frame, with slow-mo ramps at contact and captions. *(work in progress)*
+- **Pose and stroke analysis** *(new, WIP)*: serve/forehand/backhand at each hit (audio onset confirmed by a wrist-speed peak), stance angle, contact point, finish height, serve lean, footwork and court coverage, unsupervised movement "syllables", and era/group comparisons with proper statistics.
+- **Doubles label schema, verify gate and `ocv eval`** *(new)*: typed shot labels with handedness rules, captions only for verified events, and per-event/per-label precision/recall against JSON ground truth.
 - **Story / shot finder**: per-point excitement, a momentum curve, story beats (opener, turning point, longest rally, peak, close) and difficult-shot candidates. *(work in progress)*
 
 Everything runs locally. The primary target is Apple Silicon (developed on an M2 Pro); the core pipeline also runs on Linux.
@@ -61,13 +63,72 @@ ocv-match-start match.wav --transcript whisper.json      # fuse with the first c
 ### `ocv-reel`: ball-follow 9:16 reel *(WIP)*
 
 ```bash
-cp examples/reel_moments.example.json my_reel.json      # list moments (start/end s, slow-mo ramps, captions)
+cp examples/reel_moments.example.json my_reel.json      # list moments (start/end s, slow-mo ramps, caption triggers)
 ocv-reel my_reel.json --work work/reel --out exports/reel.mp4 [--tracknet /path/to/TrackNet]
 ```
 
 Moments can `snap` to the first detected hit (this needs `rallies.json` from `ocv-swingcut`). `ball_stats.json` and
-`ball_debug_sheet.jpg` in the work dir show detection coverage. TrackNet weights are **not** shipped; point
+`ball_debug_sheet.png` in the work dir show detection coverage, the share of frames framed by players (ball lost > 6
+frames or low confidence), the crop-height range, wide-mode use and `jerk_p95` (camera smoothness on the float crop path
+before rounding, with the rounded value as a debug field; pass/fail against `camera.jerk_baseline`), and the share of
+frames where players were clipped or in wide mode. The camera (`opencourtvision/reel/camera.py`) shows 75 % of the
+source height by default, widens to 100 % when framing players or when they spread out, tightens to 65 % only for
+verified big shots (the ease starts ~1.3 s before contact and lands on the shot), and obeys hard caps: pan and tilt ≤ 0.5
+crop-sizes/s (pan up to 0.8 only while the ball is in flight between two verified contacts), accel ≤ 0.6/s², zoom ≤ 15 %/s
+(25 %/s, with the pan cap lifted, only on a verified big shot of a `punch_in` moment), no direction reversal within
+0.5 s. The pan is planned offline: it eases from contact to contact and reads the target 0.5 s ahead, so it is moving
+before the hit; when the ball or players would leave the crop within 0.5 s it widens first and pans only for the rest,
+never above 90 % of the source height unless the players' spread needs it or the ball is in a verified fast flight.
+`mean_crop_height` and `pct_frames_ge95` are soft-checked (warning only) against a mean of 0.75-0.85 with >= 95 % on
+under 25 % of frames. Smoothness wins over coverage. Vertically it follows the players' box (near feet to far heads) with a 15 % dead zone and
+widens rather than clip anyone; `camera.center_y` is only the fallback when there are no player boxes. At most one moment per reel (`camera.max_wide`) may use wide mode (whole 16:9 frame
+over a blurred fill) when players don't fit even at full height during a fast net exchange. Captions are never typed in: a moment names a
+`caption_trigger` (`shot`, `net_exchange`, `rally_of_match`, `ace`, `running_get`, `break_point`, `set_point`,
+`match_point`; rules in `opencourtvision/captions.py`) evaluated on the verified Events in the config's `events` file,
+and gets no caption when the trigger does not pass. TrackNet weights are **not** shipped; point
 `--tracknet` at a checkout that provides `model.BallTrackerNet` and `model_best.pt`.
+
+### `ocv-pose`: pose, strokes and mechanics *(WIP)*
+
+```bash
+pip install -e ".[pose]"                                   # MediaPipe (Apache-2.0); model downloads on first use
+ocv-pose demo                                              # synthetic player, no video needed
+ocv-pose extract match.mp4 --rallies work/rallies.json --out work/kp_near.npz     # pose only near audio hits
+ocv-pose analyze work/kp_near.npz --rallies work/rallies.json \
+    --court 412,1820,3420,1830,2610,640,1240,636 --out work/pose.json --work work   # corners: near-L, near-R, far-R, far-L
+ocv-pose compare "spring/*.json:spring" "autumn/*.json:autumn" --kind forehand    # did my forehand change?
+```
+
+`pose.json` holds the strokes (kind, confidence, evidence, stance_deg, contact_cm, finish_cm, lean_cm, court position),
+contact `events` (verified only when audio and pose agree and the label passes the schema rules), `footwork`, and
+`syllables` (movement pieces with a 2-D map position). On macOS you can use `--backend apple-vision` instead. Details,
+assumptions and sources are in [docs/pose.md](docs/pose.md).
+
+### `ocv eval`: score predictions against labelled ground truth
+
+```bash
+ocv eval --pred examples/pred_synthetic_doubles.json --labels labels/
+ocv eval --synthetic
+```
+
+This reports precision, recall and F1 per event type and per label value (±80 ms for contact/bounce, ±150 ms otherwise),
+a stroke confusion matrix, and a confidence calibration table. The label format is described in [labels/README.md](labels/README.md).
+`python benchmarks/run_pose_eval.py` benchmarks stroke labelling and mechanics on synthetic stick figures.
+
+### `ocv-sv-audit`: import and audit a SwingVision shot export
+
+```bash
+pip install -e ".[swingvision]"
+ocv-sv-audit match.xlsx --out audit.md \
+  --segments "work/segments.csv" --hits work/rallies.json --score "work/score_timeline.csv"   # optional: compare with our detection
+```
+
+`opencourtvision.importers.swingvision` turns SwingVision's "Export Shots" workbook into Events (one `contact` per shot,
+`point_start`/`point_end` per point), all with `source="swingvision"` and `verified=False`: a reference to compare
+against, never ground truth. The audit flags implausible speeds (serves over 90 mph, repeated cap values, second serves
+faster than first), coordinates outside the court, sequence and Detail contradictions, Stats that do not follow from the
+points, and points that end too soon after the last contact. Player names are replaced by H1/H2/G1/G2 in all output.
+Never commit a real export.
 
 ### Shell helpers
 
@@ -100,7 +161,11 @@ flowchart LR
 | `opencourtvision/detection/` | `audio.py`: hit onsets and rally grouping. `match_start.py`: warmup cutoff and rhythm/callout estimator |
 | `opencourtvision/scoring/` | `games.py`: sets and changeovers. `callouts.py`: STT, callout parsing, score timeline |
 | `opencourtvision/story/` | `ranking.py`: excitement, momentum, story beats, difficult shots |
-| `opencourtvision/render/` | `cuts.py`: segments, lossless cut and concat |
+| `opencourtvision/render/` | `cuts.py`: segments (end never < last contact + 2 s), lossless cut and concat |
+| `opencourtvision/pose/` | keypoints, strokes, mechanics, footwork, syllables, comparisons (`ocv-pose`) |
+| `opencourtvision/labels/`, `events.py`, `eval/` | shot label schema and rules, Event + verify gate, `ocv eval` |
+| `opencourtvision/importers/` | `swingvision.py`: SwingVision export → reference Events, plausibility audit (`ocv-sv-audit`) |
+| `windows.py`, `stages.py` | hit windows, stage layout and content-hash stage cache |
 | `opencourtvision/reel/` | `ball.py`: detection, tracking, crop path, zoom, optional TrackNet. `reel.py`: moments → 9:16 reel |
 | `opencourtvision/pipeline.py` | wires the stages for `ocv-swingcut` |
 | `opencourtvision/cli/` | thin argparse entry points |
@@ -133,7 +198,12 @@ estimator fires early when its 5-minute window still overlaps the warmup. Improv
 | Callout score tracking | Works for clear English/Spanish calls; mixed-language and noisy speech need work |
 | Story/shot finder | WIP: multimodal ranking in progress (see feature branches) |
 | Ball-follow reel | WIP: HSV+motion tracker (+ optional TrackNet); coverage varies with lighting and ball colour |
-| Padel, stroke labelling | Not started (see `.github/ISSUE_SEED/`) |
+| Pose/stroke analysis, label schema, eval | New. Tested on synthetic data only, not yet on real footage |
+| Padel, 4-player doubles tracking | Not started (see `ROADMAP.md`, `.github/ISSUE_SEED/`) |
+
+## Roadmap
+
+See [ROADMAP.md](ROADMAP.md). Third-party licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Contributing
 

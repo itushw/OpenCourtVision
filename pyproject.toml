@@ -17,12 +17,20 @@ dependencies = ["numpy>=1.24", "scipy>=1.10"]
 reel = ["opencv-python>=4.8"]
 stt = ["mlx-whisper>=0.4; sys_platform == 'darwin' and platform_machine == 'arm64'"]
 tracknet = ["torch>=2.2"]
-dev = ["pytest>=8", "ruff>=0.5", "opencv-python>=4.8"]
+pose = ["mediapipe>=0.10", "opencv-python>=4.8"]                # Apache-2.0; model downloaded at runtime
+pose-mac = ["pyobjc-framework-Vision>=10; sys_platform == 'darwin'", "pyobjc-framework-Quartz>=10; sys_platform == 'darwin'"]
+swingvision = ["openpyxl>=3.1"]                                    # MIT; reading SwingVision exports
+embed = ["umap-learn>=0.5"]                                          # BSD-3-Clause, optional 2-D syllable map
+dev = ["pytest>=8", "ruff>=0.5", "opencv-python>=4.8", "openpyxl>=3.1"]
 
 [project.scripts]
 ocv-swingcut = "opencourtvision.cli.swingcut:main"
 ocv-match-start = "opencourtvision.cli.match_start:main"
 ocv-reel = "opencourtvision.cli.reel:main"
+ocv-pose = "opencourtvision.cli.pose:main"
+ocv-eval = "opencourtvision.cli.eval:main"
+ocv-sv-audit = "opencourtvision.importers.swingvision:main"
+ocv = "opencourtvision.cli.ocv:main"
 
 [tool.setuptools.packages.find]
 include = ["opencourtvision*"]

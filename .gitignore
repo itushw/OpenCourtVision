@@ -58,3 +58,10 @@ dist/
 .DS_Store
 .idea/
 .vscode/
+
+# third-party match exports (never commit real data)
+*.xlsx
+
+# Private match labels never go in git (tests build synthetic labels in tests/synth_labels.py)
+tests/fixtures/point_labels_*.json
+*.labels.json

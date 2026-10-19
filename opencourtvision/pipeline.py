@@ -28,7 +28,7 @@ def add_arguments(ap):
     ap.add_argument("--name", default="Match", help="output file name prefix")
     ap.add_argument("--start", type=float, help="override match start (s)")
     ap.add_argument("--lead", type=float, default=4.0, help="lead-in before first hit (s), snapped back to keyframe")
-    ap.add_argument("--tail", type=float, default=2.0, help="tail after last hit (s), snapped forward to keyframe")
+    ap.add_argument("--tail", type=float, default=2.5, help="tail after last hit (s; never below 2.0, capped at 6.0), snapped forward to keyframe")
     ap.add_argument("--merge_gap", type=float, default=1.0, help="merge adjacent points only if padded gap < this (s)")
     ap.add_argument("--story", action="store_true", help="rank points into story beats (work/story.json) and use them for highlights")
     ap.add_argument("--hl", type=int, default=12, help="max number of highlight points")
@@ -65,7 +65,7 @@ def story_highlights(segs, st, n_hl):
         i = b["point"] - 1
         if i not in hl:
             hl.append(i)
-            why[i] = f"story: {b['beat']}" + (f" ({b['caption']})" if b["caption"] else "")
+            why[i] = f"story: {b['beat']}" + (f" ({b['tag']})" if b["tag"] else "")
     for i in ds[:3]:
         if i not in hl:
             hl.append(i)

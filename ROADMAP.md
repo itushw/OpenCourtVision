@@ -1,0 +1,62 @@
+# Roadmap: beat SwingVision
+
+## Pillars
+
+1. **Doubles first.** Track all 4 players, detect formation, attribute shots to the right partner.
+2. **Verified-only labels.** Nothing is captioned unless it passes the verify gate. Gate: caption precision ≥ 0.95 on the eval set. Accuracy numbers are published.
+3. **Shareable highlights.** 9:16 ball-follow reels and story summaries.
+4. **Private and on-device.** Free core, no upload required, batch processing across many matches.
+5. **Padel support.**
+
+## Milestones (each one ends on measurable exit criteria)
+
+| | Milestone | Exit criteria |
+|---|---|---|
+| M1 | Mac engine solid on Antony's footage | ~200 hand-labelled hits from 2–3 of his matches in `labels/` (kept private, not committed). `ocv eval` reports per-event precision/recall: hit detection P ≥ 0.95, R ≥ 0.90 at ±80 ms. Runtime per match minute on the M2 Pro measured and in the README. |
+| M2 | Doubles analytics | 4-player tracking with ID kept through a rally ≥ 95 % of frames (near pair), formation label accuracy ≥ 0.85, partner attribution of hits ≥ 0.90, shot taxonomy (`labels/schema.py`) predicted with verified-caption precision ≥ 0.95. |
+| M3 | Ball tracking for direction, bounce, in/out | Ball visible-frame recall ≥ 0.85 on labelled clips, bounce F1 ≥ 0.85 at ±80 ms, in/out agreement ≥ 0.95 on clear calls (with "unsure" allowed), direction labels verified at ≥ 0.95 precision. |
+| M4 | iPhone port, offline | Core ML models plus Apple Vision pose. A recorded 1-hour match is analysed on-device on a recent iPhone with M1-level eval scores within 2 points. No network needed. |
+| M5 | Live tracking while filming | Real-time (≥ 30 fps) hit and ball tracking on device with ≤ 1 s latency for score and line feedback. This is SwingVision's current edge. |
+| M6 | Padel | 10 × 20 m court geometry, wall-bounce events, padel label set and eval on ≥ 100 labelled padel hits. |
+
+## Player identity and efficient ball tracking (Antony, 18 Oct 2026)
+
+> "you should be able to identify in such a way where commonalities can rule out different players' outfits and physical features to identify who's who. and also have a way to follow the ball efficiently. it's a yellow ball that is the same size"
+
+Design only; not built yet. Apache-2.0/MIT code only (no BoxMOT, no Ultralytics).
+
+**1. Who's who in doubles**
+
+| Item | Approach | Acceptance metric |
+|---|---|---|
+| Appearance profile | At match start, from frames where all 4 players are clearly visible: upper/lower clothing CIELAB histograms, height from court homography (feet point → metres), build (bbox aspect), hat/visor, shoe colour, handedness from pose (racket wrist at contact) | Profiles alone separate the 4 players: leave-one-out nearest-profile accuracy ≥ 0.95 on labelled crops from 3 matches |
+| Assignment | Hungarian algorithm per frame on cost = appearance distance + motion gate (Kalman-predicted court position; infeasible jumps get infinite cost) | ID accuracy ≥ 0.95 of player-frames over a rally (M2 target); ID switches ≤ 1 per 10 points |
+| Rule constraints | Teammates stay on the same side between changeovers; sides swap after odd games; doubles serve rotation fixed for the set; receiver on deuce/ad side by score. Used as hard gates on assignment and to fix it after the fact | Server identity accuracy ≥ 0.98 per point; zero assignments that break a side or rotation rule |
+| Re-ID after occlusion / net crossings | Hold the track as "lost", re-match on appearance + rules when it reappears; carry `id_uncertain` flag with a calibrated score. Uncertain IDs never feed captions (verify gate) | Re-ID correct ≥ 0.95 after occlusions; flagged-uncertain IDs are wrong ≥ 5× more often than unflagged (flag is informative) |
+
+**2. Following the ball efficiently**
+
+| Item | Approach | Acceptance metric |
+|---|---|---|
+| Colour prior | Yellow-green ball mask in HSV and Lab, with per-match auto-calibration from confirmed detections (dusk, clay, indoor light) | Candidate recall ≥ 0.95 of labelled ball frames inside the ROI |
+| Known size | Diameter 6.54–6.86 cm: from the homography + estimated height, expected pixel diameter at that court position; reject blobs outside tolerance (motion blur stretches one axis, so check the minor axis) | False candidates per frame cut ≥ 50 % with ≤ 1 % loss of true balls |
+| ROI search | Kalman / ballistic model (gravity, drag) predicts the next position; search only that window. Bounce handling: on a predicted ground crossing, branch to a reflected trajectory with restitution; racket hits re-seed from the audio onset | Ball visible-frame recall ≥ 0.85 (M3); bounce F1 ≥ 0.85 at ±80 ms |
+| Re-acquire | Full-frame TrackNet (MIT, TrackNetV3, fine-tuned on our tennis labels) only when the track is lost for > N frames or confidence drops | TrackNet runs on ≤ 20 % of frames on a typical match |
+| Audio fusion | Hit onsets from the audio stage mark contact times: expect a velocity change there, open a wider ROI around the hitter's racket, and confirm the event with two sources | Contact timing within ±80 ms on ≥ 0.90 of labelled hits |
+
+**Expected speedup and how to measure it.** ROI search touches ~5–10 % of pixels and TrackNet runs on a minority of frames, so we expect roughly 3–8× faster ball tracking than full-frame TrackNet on every frame at the same resolution. This is an estimate, not a measurement. Measure on the M2 Pro at full resolution: fps of the ball stage (ROI+re-acquire vs TrackNet-every-frame) on the same clips, plus recall and position error against labelled ball frames via `ocv eval`. Ship only if recall is within 2 points of the full-frame baseline.
+
+## Constraints
+
+- **Licences.** The project is proprietary, so no AGPL (Ultralytics YOLO / YOLO-Pose) and no non-commercial licences (keypoint-MoSeq). Pose comes from Apple Vision or Apache-2.0 (MediaPipe). Model weights are downloaded at runtime, never committed. See `THIRD_PARTY_NOTICES.md`.
+- **Patents.** Get a patent check on ball tracking and line calling before any public launch (M3/M5).
+
+## Known gaps (honest status)
+
+- All accuracy numbers so far come from **synthetic** data. No real labelled footage has been evaluated yet (that is M1).
+- Ball tracking is an HSV+motion heuristic with variable coverage. TrackNet weights are not shipped.
+- Pose tracks one player per run, and forehand/backhand assumes the near-end player. 4-player tracking does not exist yet.
+- Detection recall drops sharply in noisy audio, and the standalone match-start estimator fires early.
+- Direction, formation, outcome and in/out are schema and eval only. No predictor exists for them yet.
+- `pipeline.py` still uses its own per-file caches. Moving it onto `StageCache` is pending.
+- Everything is Mac/Python today. There is no mobile code.

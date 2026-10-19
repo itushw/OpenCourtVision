@@ -1,0 +1,50 @@
+"""benchmarks/scoreboard.py + point_features.py on the committed synthetic-ish 17 Oct fixtures (no private data)."""
+import csv
+import json
+import os
+import sys
+
+HERE = os.path.dirname(__file__)
+sys.path.insert(0, os.path.join(HERE, "..", "benchmarks"))
+from point_features import build  # noqa: E402
+from scoreboard import match, played_rally, stage_metrics, sv_winner_and_overlay, table  # noqa: E402
+
+from opencourtvision.labels.points import load_point_labels  # noqa: E402
+
+sys.path.insert(0, HERE)
+from synth_labels import write_synthetic_point_labels  # noqa: E402
+
+SV = os.path.join(HERE, "fixtures", "sv_17oct_points.json")
+SEG = os.path.join(HERE, "fixtures", "segments_17oct.csv")
+
+
+def _segs():
+    return [(float(r["start_s"]), float(r["end_s"])) for r in csv.DictReader(open(SEG))]
+
+
+def test_match_and_rally():
+    assert match([(0, 10), (20, 30)], [(25, 31), (1, 9), (40, 50)]) == {0: 1, 1: 0}
+    assert played_rally([1.0, 2.0, 6.0, 7.0, 8.0, 20.0]) == (6.0, 8.0)       # fault + return skipped, ball pickup skipped
+    assert played_rally([1.0, 9.0]) == (9.0, 9.0)                            # double fault -> the second serve
+
+
+def test_scoreboard_on_fixture(tmp_path):
+    L = load_point_labels(write_synthetic_point_labels(tmp_path / "labels.json"))
+    sv = json.load(open(SV))["points"]
+    hits = sorted(float(q["t_last"]) + 2.0 for q in sv)                      # one 'hit' per point end is enough here
+    m = stage_metrics(L, _segs(), hits)
+    assert m["n_points"] == 101 and 0.8 < m["recall"] <= 1.0 and m["non_points"] == m["n_pred"] - m["found"]
+    w = sv_winner_and_overlay(L, sv)
+    assert w["found"] == 101 and w["winner_agree"] == 101 and w["overlay_ok"] == 101   # fixture labels = SV winners
+    md = table(L, {"sv": m, "ours": m}, w, {"E": "wk 5", "S": "wk 12"})
+    assert md.count("\n") == 9 and "Taps per 100 points" in md
+
+
+def test_point_features_rows(tmp_path):
+    L = load_point_labels(write_synthetic_point_labels(tmp_path / "labels.json"))
+    sv = json.load(open(SV))["points"]
+    rows = build(L, sv, None, [], _segs(), sorted(float(q["t_last"]) + 2.0 for q in sv))
+    assert len(rows) == 101 and rows[0]["score_before"]["call"] == "0-0" and rows[-1]["score_after"]["done"]
+    assert rows[1]["streak_before"] == {"A": 1, "B": 0}
+    assert all(r["score_after"]["pts"] != r["score_before"]["pts"] or r["score_after"]["games"] != r["score_before"]["games"]
+               or r["score_after"]["sets"] != r["score_before"]["sets"] for r in rows)

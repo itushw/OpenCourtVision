@@ -5,7 +5,7 @@ from opencourtvision.scoring.games import changeover_games, parse_final
 def test_parse_callout_english_and_spanish():
     assert parse_callout("Fifteen love") == ("pts", (15, 0))
     assert parse_callout("thirty all") == ("pts", (30, 30))
-    assert parse_callout("quince iguales") == ("deuce", None)  # 'iguales' alone reads as deuce (known limitation)
+    assert parse_callout("quince iguales") == ("pts", (15, 15))   # "<n> iguales" = n-all; "iguales" alone = deuce
     assert parse_callout("cuarenta quince") == ("pts", (40, 15))
     assert parse_callout("Deuce!") == ("deuce", None)
     assert parse_callout("ad in") == ("ad", "in")
@@ -28,3 +28,24 @@ def test_score_timeline_flags_unreachable_callout():
     rows = score_timeline(segs, C, 0.0)
     assert [r["conf"] for r in rows] == ["callout", "callout", "callout", "none"]
     assert not rows[1]["flag"] and rows[2]["flag"].startswith("discrepancy")
+
+
+def test_parse_padel_calls_english_and_spanish():
+    from opencourtvision.scoring.callouts import describe_call, detect_deuce_rule
+    assert parse_callout("deuce 2") == ("deuce_n", 2) and parse_callout("Deuce three") == ("deuce_n", 3)
+    assert parse_callout("iguales dos") == ("deuce_n", 2) and parse_callout("tercer iguales") == ("deuce_n", 3)
+    assert parse_callout("iguales") == ("deuce", None) and parse_callout("cuarenta iguales") == ("deuce", None)
+    assert parse_callout("forty all") == ("deuce", None)
+    assert parse_callout("ventaja 1") == ("ad_n", (1, None))
+    assert parse_callout("ventaja dos resto") == ("ad_n", (2, "resto"))
+    assert parse_callout("advantage two receiver") == ("ad_n", (2, "receiver"))
+    assert parse_callout("Punto de oro!") == ("deciding", "golden") and parse_callout("golden point") == ("deciding", "golden")
+    assert parse_callout("star point") == ("deciding", "star")
+    assert parse_callout("punto estrella") == ("deciding", "star") and parse_callout("punto de estrella") == ("deciding", "star")
+    assert parse_callout("treinta iguales") == ("pts", (30, 30))
+    assert describe_call(("ad_n", (2, "resto"))) == "ad 2 resto" and describe_call(("deciding", "star")) == "star point"
+    assert detect_deuce_rule(["punto de oro", "quince cero"]) == "golden_point"
+    assert detect_deuce_rule(["iguales dos"]) == "star_point" and detect_deuce_rule(["deuce 1"]) is None
+    assert detect_deuce_rule(["punto de oro", "star point", "punto estrella"]) == "star_point"     # majority
+    assert detect_deuce_rule(["star point", "punto de oro"]) == "golden_point"                    # tie: latest call
+    assert detect_deuce_rule(["thirty all"]) is None
