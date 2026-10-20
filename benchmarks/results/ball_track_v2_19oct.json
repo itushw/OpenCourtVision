@@ -1100,5 +1100,197 @@
    }
   },
   "verdict": "drift does not drive the point-winner errors here: no bounce verdict changes; refit_b's +2 EU points (81, 87) are small-drift view-1 points moved by hitter-side features, i.e. noise. Tracks (pw_tracks player filtering) were not rebuilt with the refit."
+ },
+ "game_boundary_20oct": {
+  "setup": "PR #24 (feature/post-point-cues @ ae7c5f5) decoder with casg6_x tracks; ball serve features join the per-fold serve-end LR; variants: base, ball_all (every point), ball_gb (label-free boundary candidates: within +-1 of a base-decoded game start or pose serve call disagreeing with the decoded server end; 55 points covering 13/15 game starts)",
+  "finding": "the first audio hit is usually NOT the serve: it is 4.7 s (median) after SwingVision's serve time and within 0.3 s on only 17% of 92 points, so first-hit-anchored windows see the return or later shots",
+  "first_hit_windows": {
+   "window": "first audio hit -0.5..+2 s, heatnet+WASB fused",
+   "ball_rule_acc": 0.457,
+   "ball_rule_acc_game_starts": 0.357,
+   "serve_end_acc": {
+    "base": 0.624,
+    "ball_all": 0.574,
+    "ball_gb": 0.594
+   },
+   "verdict": "at chance, no gain"
+  },
+  "start_windows": {
+   "window": "segment start -1..+6 s, heatnet only (WASB pass was still running when the Mac went offline)",
+   "features": "first fast straight flight (RANSAC, >=7 inliers, >=150 px/s, >=50 px) direction, fastest flight within 2 s, start y vs the per-point refit net line",
+   "ball_rule_acc": 0.566,
+   "ball_rule_seen": 83,
+   "ball_rule_acc_game_starts": 0.667,
+   "serve_end_acc": {
+    "base": 0.624,
+    "ball_all": 0.624,
+    "ball_gb": 0.574
+   },
+   "serve_end_acc_game_starts": {
+    "base": 0.733,
+    "ball_all": 0.733,
+    "ball_gb": 0.6
+   },
+   "break_serve_decoder": {
+    "base": {
+     "tapped_live_offline": [
+      0.594,
+      0.673
+     ],
+     "auto_live_offline": [
+      0.594,
+      0.594
+     ],
+     "heldout_51_101_auto_offline": 0.549,
+     "taps99_auto_offline": 91.1,
+     "boundary": {
+      "missed": 5,
+      "spurious": 3,
+      "server_end_wrong": 29
+     }
+    },
+    "ball_all": {
+     "tapped_live_offline": [
+      0.594,
+      0.683
+     ],
+     "auto_live_offline": [
+      0.594,
+      0.594
+     ],
+     "heldout_51_101_auto_offline": 0.569,
+     "taps99_auto_offline": 90.1,
+     "boundary": {
+      "missed": 3,
+      "spurious": 1,
+      "server_end_wrong": 28
+     }
+    },
+    "ball_gb": {
+     "tapped_live_offline": [
+      0.594,
+      0.673
+     ],
+     "auto_live_offline": [
+      0.594,
+      0.545
+     ],
+     "heldout_51_101_auto_offline": 0.588,
+     "taps99_auto_offline": 81.2,
+     "boundary": {
+      "missed": 4,
+      "spurious": 3,
+      "server_end_wrong": 32
+     }
+    }
+   },
+   "rules_decoder": {
+    "base": {
+     "tapped_live_offline": [
+      0.574,
+      0.653
+     ],
+     "auto_live_offline": [
+      0.584,
+      0.564
+     ],
+     "heldout_51_101_auto_offline": 0.549,
+     "taps99_auto_offline": 100.0,
+     "boundary": {
+      "missed": 5,
+      "spurious": 3,
+      "server_end_wrong": 29
+     }
+    },
+    "ball_all": {
+     "tapped_live_offline": [
+      0.574,
+      0.663
+     ],
+     "auto_live_offline": [
+      0.594,
+      0.554
+     ],
+     "heldout_51_101_auto_offline": 0.569,
+     "taps99_auto_offline": 87.1,
+     "boundary": {
+      "missed": 4,
+      "spurious": 2,
+      "server_end_wrong": 28
+     }
+    },
+    "ball_gb": {
+     "tapped_live_offline": [
+      0.574,
+      0.653
+     ],
+     "auto_live_offline": [
+      0.594,
+      0.495
+     ],
+     "heldout_51_101_auto_offline": 0.588,
+     "taps99_auto_offline": 84.2,
+     "boundary": {
+      "missed": 4,
+      "spurious": 3,
+      "server_end_wrong": 32
+     }
+    }
+   },
+   "EU_full": {
+    "base": {
+     "tapped_live_offline": [
+      0.505,
+      0.515
+     ],
+     "auto_live_offline": [
+      0.495,
+      0.505
+     ],
+     "heldout_51_101_auto_offline": 0.549,
+     "taps99_auto_offline": 97.0,
+     "boundary": {
+      "missed": 5,
+      "spurious": 4,
+      "server_end_wrong": 26
+     }
+    },
+    "ball_all": {
+     "tapped_live_offline": [
+      0.505,
+      0.525
+     ],
+     "auto_live_offline": [
+      0.515,
+      0.485
+     ],
+     "heldout_51_101_auto_offline": 0.529,
+     "taps99_auto_offline": 91.1,
+     "boundary": {
+      "missed": 4,
+      "spurious": 2,
+      "server_end_wrong": 26
+     }
+    },
+    "ball_gb": {
+     "tapped_live_offline": [
+      0.505,
+      0.515
+     ],
+     "auto_live_offline": [
+      0.505,
+      0.515
+     ],
+     "heldout_51_101_auto_offline": 0.588,
+     "taps99_auto_offline": 91.1,
+     "boundary": {
+      "missed": 5,
+      "spurious": 4,
+      "server_end_wrong": 32
+     }
+    }
+   }
+  },
+  "verdict": "start-anchored ball cue is above chance (0.57; 0.67 on game starts) and ball_all trims game-boundary errors (break+serve+decoder: missed 5->3, spurious 3->1) but serve-end accuracy and auto point-winner accuracy are unchanged (0.594); not a fix for the game-boundary failure yet. Restricting to boundary candidates (ball_gb) hurts."
  }
 }
