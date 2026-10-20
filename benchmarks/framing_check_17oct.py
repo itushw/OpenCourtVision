@@ -5,10 +5,12 @@
 
 --data holds frames/NNN.jpg (640 px proxies of the detbench frames), frameset.json (per-frame court fit, view id) and
 dets_<family>.json (person boxes at 4K). Cases:
-  clean        every frame against the fit locked on the first frame of its camera view (real frames, real detector)
+  clean        lock on a point's first bench frame, check its other frames (same point, seconds apart: camera unmoved)
   real_move    frames of a view checked against the lock of the previous view (the phone really was moved on 17 Oct)
-  synthetic    one random warp per frame (shift / rotate / zoom / tilt / squash, random magnitude); truth = A @ H
-  team_removed far or near players' boxes removed (the team is not in the picture / not detected)
+  synthetic    lock on the frame, check one random warp of it (shift / rotate / zoom / zoom_out / tilt / squash, random
+               magnitude); truth = A @ H exactly
+  team_removed lock on the frame; far or near players' boxes removed (the team is not in the picture / not detected)
+  drift_scan   (not scored) every frame against the first frame of its view: how far the phone wandered during the match
 Per warning: precision / recall / F1 over the cases where that warning is scored, plus per-frame latency (1 thread).
 """
 import argparse
@@ -44,7 +46,7 @@ def load(data, det, conf):
         if img is None: continue
         b = np.array([d[:5] for d in raw.get(str(f["id"]), []) if d[4] >= conf and (len(d) < 6 or d[5] == 1)], float).reshape(-1, 5)
         b[:, :4] *= sx
-        frames.append(dict(id=f["id"], t=f["t"], view=f["view"], img=img, H=normalise_H(S @ np.linalg.inv(np.array(f["H_img2court"]))), boxes=b))
+        frames.append(dict(id=f["id"], seg=f["seg"], t=f["t"], view=f["view"], img=img, H=normalise_H(S @ np.linalg.inv(np.array(f["H_img2court"]))), boxes=b))
     return sorted(frames, key=lambda x: x["t"])
 
 
@@ -90,9 +92,8 @@ def main():
     pp = dict(MOTION=a.motion) if a.motion else None
     checkers = {v: FramingChecker(SIZE, p=pp).lock(ref[v]["img"], ref[v]["H"]) for v in ref}
 
-    def run(case, view_lock, img, boxes, H_true, team_truth=None, score_moved=True):
+    def run(case, fc, img, boxes, H_true, team_truth=None, score_moved=True):
         nonlocal amb
-        fc = checkers[view_lock]
         t0 = time.perf_counter(); v = fc.check(img, boxes, live=False); lat.append(1000 * (time.perf_counter() - t0))
         t0 = time.perf_counter(); fc.check(img, boxes, live=False, track=False); lat_geo.append(1000 * (time.perf_counter() - t0))
         n_cases[case] = n_cases.get(case, 0) + 1
@@ -112,15 +113,27 @@ def main():
                 sc.add(case, f"{side}_team_missing", side in team_truth, f"{side}_team_missing" in v.warnings)
         return v
 
+    own = lambda f: FramingChecker(SIZE, p=pp).lock(f["img"], f["H"])
+    by_seg = {}
+    for f in fr: by_seg.setdefault(f["seg"], []).append(f)
+    for seg, fs in by_seg.items():
+        fs = sorted(fs, key=lambda x: x["t"])
+        fc = own(fs[0])
+        for f in fs[1:]:
+            if abs(f["t"] - fs[0]["t"]) <= 10.0 and f["view"] == fs[0]["view"]:
+                run("clean", fc, f["img"], f["boxes"], fs[0]["H"], team_truth=set())
+    drift_scan = []
     for f in fr:
-        run("clean", f["view"], f["img"], f["boxes"], f["H"], team_truth=set())
+        d = checkers[f["view"]].check(f["img"], f["boxes"], live=False)
+        drift_scan.append(dict(t=round(f["t"]), view=f["view"], drift_px=d.drift_px))
         if f["view"] in prev and f is not ref[f["view"]]:
-            run("real_move", prev[f["view"]], f["img"], f["boxes"], f["H"], team_truth=None)
+            run("real_move", checkers[prev[f["view"]]], f["img"], f["boxes"], f["H"], team_truth=None)
+        fc = own(f)
         for _ in range(a.reps):
             kind = KINDS[int(rng.integers(len(KINDS)))]; mag = float(rng.uniform(0.0, 1.0))
             A = warp_matrix(kind, SIZE, mag, rng)
             img2, H2, b2 = apply_warp(f["img"], f["H"], f["boxes"], A, SIZE)
-            run(f"synthetic_{kind}", f["view"], img2, b2, H2, team_truth=None)
+            run(f"synthetic_{kind}", fc, img2, b2, H2, team_truth=None)
         side_of = []
         if len(f["boxes"]):
             from opencourtvision.framing.check import NET_Y, _proj
@@ -128,7 +141,7 @@ def main():
             side_of = np.where(c[:, 1] >= NET_Y, "far", "near")
         for side in ("far", "near"):
             keep = np.array([s != side for s in side_of], bool) if len(side_of) else np.zeros(0, bool)
-            run("team_removed", f["view"], f["img"], f["boxes"][keep] if len(keep) else f["boxes"], f["H"], team_truth={side}, score_moved=False)
+            run("team_removed", fc, f["img"], f["boxes"][keep] if len(keep) else f["boxes"], f["H"], team_truth={side}, score_moved=False)
 
     # detector-side truth check on clean frames: how often does the detector itself see 2 + 2 in the zone
     full = sum(1 for f in fr if (lambda c: c["far"] >= 2 and c["near"] >= 2)(players_by_side(f["H"], f["boxes"])))
@@ -136,6 +149,9 @@ def main():
                views=views, detector=a.det, conf=a.conf, seed=a.seed, reps=a.reps, size=list(SIZE), params=CHECK,
                drift_threshold_px=round(thr, 2), ambiguous_drift_cases_unscored=amb, cases=n_cases,
                detector_sees_2plus2=round(full / len(fr), 3),
+               drift_scan=dict(per_view_max_px={str(v): max((x["drift_px"] or 0) for x in drift_scan if x["view"] == v) for v in ref},
+                               frames_over_threshold=sum(1 for x in drift_scan if (x["drift_px"] or 0) > thr), of=len(drift_scan),
+                               first_over_threshold_s={str(v): next((x["t"] for x in drift_scan if x["view"] == v and (x["drift_px"] or 0) > thr), None) for v in ref}),
                overall={w: Score.prf(sc.c[w]) for w in WARN},
                by_case={c: {w: Score.prf(d) for w, d in v.items() if sum(d.values())} for c, v in sc.by_case.items()},
                latency_ms=dict(full_median=round(statistics.median(lat), 2), full_p95=round(float(np.percentile(lat, 95)), 2),
