@@ -89,7 +89,7 @@ def fast_segments(fused, k_from=0, seg=12, min_inl=7, min_v=150.0, min_span=50.0
     return out
 
 
-def serve_ball_features_start(cand_list, k_anchor, fps=30.0):
+def serve_ball_features_start(cand_list, k_anchor, fps=30.0, net_y=360.0):
     """Windows anchored at the point's start (the serve is the first fast flight after it): the first flight's
     direction (near serve -> up the image -> negative vy), the fastest flight in the next 2 s, the y where it starts."""
     fused, _ = fuse([c for c in cand_list if c is not None])
@@ -99,7 +99,7 @@ def serve_ball_features_start(cand_list, k_anchor, fps=30.0):
     k1, a1, _, b1 = S[0]
     near = [x for x in S if x[0] <= k1 + 2 * fps]
     af = max(near, key=lambda x: abs(x[1]))[1]
-    return dict(sb_first=float(np.clip(a1 / 400.0, -3, 3)), sb_fast=float(np.clip(af / 400.0, -3, 3)), sb_y0=(b1 - 360.0) / 360.0,
+    return dict(sb_first=float(np.clip(a1 / 400.0, -3, 3)), sb_fast=float(np.clip(af / 400.0, -3, 3)), sb_y0=(b1 - net_y) / 360.0,
                 sb_nseg=min(len(S), 10) / 10.0, sb_has=1.0)
 
 
@@ -107,6 +107,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ppc_repo", required=True); ap.add_argument("--cands", action="append", required=True, help="name=DIR")
     ap.add_argument("--plan", required=True); ap.add_argument("--out", required=True)
+    ap.add_argument("--refit", help="court_refit.py JSON: per-point net line for sb_y0 (camera drift); default the view's fit")
     for k, d in (("labels", None), ("prelabels", None), ("tracks", None), ("pp", None), ("audio", None), ("court_override", None)):
         ap.add_argument("--" + k, required=True)
     a = ap.parse_args()
@@ -120,6 +121,7 @@ def main():
     plan = {c["idx"]: c for c in json.load(open(a.plan))["clips"]}
     dirs = dict(s.split("=", 1) for s in a.cands)
     bf = {}
+    refit = {r["idx"]: r["H_refit"] for r in json.load(open(a.refit))["points"] if r.get("drift_px") is not None} if a.refit else {}
     for i, r in enumerate(rows):
         c = plan.get(r["p"]["idx"])
         if not c:
@@ -130,7 +132,10 @@ def main():
             cl.append(np.load(f)["cands"].astype(float) if os.path.exists(f) else None)
         if any(x is not None for x in cl):
             if c.get("anchor") == "start":
-                bf[i] = serve_ball_features_start(cl, int(round((c["t_anchor"] - c["t0"]) * c["fps"])))
+                H = np.asarray(refit[c["idx"]] if c["idx"] in refit else r["view"].H, float)
+                q = np.linalg.inv(H) @ [5.485, 11.885, 1.0]
+                net_y = float(q[1] / q[2]) / 3.0                       # source px -> 1280x720 candidate px
+                bf[i] = serve_ball_features_start(cl, int(round((c["t_anchor"] - c["t0"]) * c["fps"])), net_y=net_y)
             else:
                 bf[i] = serve_ball_features(cl, int(round((c["t_first_hit"] - c["t0"]) * c["fps"])))
     start_mode = any(c.get("anchor") == "start" for c in plan.values())
