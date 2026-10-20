@@ -35,6 +35,7 @@ _spec = importlib.util.spec_from_file_location("ocv_ball_fuse", os.path.join(HER
 _fz = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_fz); fuse = _fz.fuse
 
 BALL_FEATS = ("sb_slope", "sb_inl", "sb_y0", "sb_has")
+BALL_FEATS_START = ("sb_first", "sb_fast", "sb_y0", "sb_nseg", "sb_has")
 
 
 def ransac_line(t, y, iters=200, tol=6.0, seed=0):
@@ -71,6 +72,37 @@ def serve_ball_features(cand_list, k_hit, fps=30.0, t_lo=0.07, t_hi=0.8, min_pea
     return dict(sb_slope=float(np.clip(a / 400.0, -3, 3)), sb_inl=n / 20.0, sb_y0=(b - 360.0) / 360.0, sb_has=1.0)
 
 
+def fast_segments(fused, k_from=0, seg=12, min_inl=7, min_v=150.0, min_span=50.0, fps=30.0, min_peak=0.3):
+    """Greedy, time-ordered straight fast flights in fused candidates: (k_start, vy px/s, inliers, y_start)."""
+    out = []; k = k_from; T = len(fused)
+    while k + seg <= T:
+        ts, ys = [], []
+        for j in range(k, k + seg):
+            for u, v, p in fused[j]:
+                if np.isfinite(u) and p >= min_peak:
+                    ts.append((j - k) / fps); ys.append(v)
+        a, b, n = ransac_line(np.array(ts), np.array(ys))
+        if n >= min_inl and abs(a) >= min_v and abs(a) * seg / fps >= min_span:
+            out.append((k, a, n, b)); k += seg
+        else:
+            k += 2
+    return out
+
+
+def serve_ball_features_start(cand_list, k_anchor, fps=30.0):
+    """Windows anchored at the point's start (the serve is the first fast flight after it): the first flight's
+    direction (near serve -> up the image -> negative vy), the fastest flight in the next 2 s, the y where it starts."""
+    fused, _ = fuse([c for c in cand_list if c is not None])
+    S = fast_segments(fused, max(0, k_anchor - int(0.5 * fps)))
+    if not S:
+        return dict(sb_first=0.0, sb_fast=0.0, sb_y0=0.0, sb_nseg=0.0, sb_has=0.0)
+    k1, a1, _, b1 = S[0]
+    near = [x for x in S if x[0] <= k1 + 2 * fps]
+    af = max(near, key=lambda x: abs(x[1]))[1]
+    return dict(sb_first=float(np.clip(a1 / 400.0, -3, 3)), sb_fast=float(np.clip(af / 400.0, -3, 3)), sb_y0=(b1 - 360.0) / 360.0,
+                sb_nseg=min(len(S), 10) / 10.0, sb_has=1.0)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ppc_repo", required=True); ap.add_argument("--cands", action="append", required=True, help="name=DIR")
@@ -97,10 +129,16 @@ def main():
             f = os.path.join(d, c["name"] + ".npz")
             cl.append(np.load(f)["cands"].astype(float) if os.path.exists(f) else None)
         if any(x is not None for x in cl):
-            bf[i] = serve_ball_features(cl, int(round((c["t_first_hit"] - c["t0"]) * c["fps"])))
+            if c.get("anchor") == "start":
+                bf[i] = serve_ball_features_start(cl, int(round((c["t_anchor"] - c["t0"]) * c["fps"])))
+            else:
+                bf[i] = serve_ball_features(cl, int(round((c["t_first_hit"] - c["t0"]) * c["fps"])))
+    start_mode = any(c.get("anchor") == "start" for c in plan.values())
+    feats = BALL_FEATS_START if start_mode else BALL_FEATS
+    key = "sb_first" if start_mode else "sb_slope"
     truth_end = np.array([r["srv_end_true"] for r in rows])
     # ball cue alone: sign of the slope (near serve -> ball moves up the image -> negative slope)
-    sb = [(i, 0 if f["sb_slope"] < 0 else 1) for i, f in bf.items() if f["sb_has"]]
+    sb = [(i, 0 if f[key] < 0 else 1) for i, f in bf.items() if f["sb_has"]]
     first = np.array([r["st"].pts == (0, 0) for r in rows])          # evaluation only (labels)
     res = dict(n_points=len(rows), serve_windows=len(bf), ball_serve_seen=len(sb),
                ball_slope_rule_acc=float(np.mean([e == truth_end[i] for i, e in sb])) if sb else None,
@@ -111,7 +149,7 @@ def main():
     base_feats = tuple(PW.SV_FEATS)
 
     def set_ball(which):
-        PW.SV_FEATS = base_feats + (BALL_FEATS if which else ())
+        PW.SV_FEATS = base_feats + (feats if which else ())
         for i, r in enumerate(rows):
             r["sv"] = dict(sv0[i])
             if which and i in which and i in bf:
