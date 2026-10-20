@@ -69,9 +69,10 @@ def serve_plan(a):
         h = [c for c in contacts if p["start"] <= c <= p["end"]]
         if not h:
             continue
-        t0 = round(h[0] - a.pre, 3); n = int(round((a.pre + a.post) * a.fps))
-        out.append(dict(name=f"{a.source}_srv{p['idx']:03d}", idx=p["idx"], split=None, t0=t0, fps=a.fps, n_old=0, n_new=n,
-                        t_first_hit=round(h[0], 3)))
+        ta = h[0] if a.anchor == "first_hit" else p["start"]   # audio often misses the serve itself: anchor at the segment start
+        t0 = round(ta - a.pre, 3); n = int(round((a.pre + a.post) * a.fps))
+        out.append(dict(name=f"{a.source}_{'srv' if a.anchor == 'first_hit' else 'srs'}{p['idx']:03d}", idx=p["idx"], split=None, t0=t0, fps=a.fps, n_old=0, n_new=n,
+                        t_first_hit=round(h[0], 3), t_anchor=round(ta, 3), anchor=a.anchor))
     json.dump(dict(pre_s=a.pre, post_s=a.post, clips=out), open(a.out, "w"), indent=1)
     print(f"{len(out)} serve windows, {sum(c['n_new'] for c in out)} frames")
 
@@ -133,6 +134,7 @@ def main():
     v = s.add_parser("serve_plan"); v.add_argument("--labels", required=True); v.add_argument("--prelabels", required=True)
     v.add_argument("--source", default="17oct"); v.add_argument("--pre", type=float, default=0.5); v.add_argument("--post", type=float, default=2.0)
     v.add_argument("--fps", type=float, default=30.0); v.add_argument("--out", required=True)
+    v.add_argument("--anchor", choices=("first_hit", "start"), default="first_hit")
     q = s.add_parser("decode"); q.add_argument("--plan", required=True); q.add_argument("--data")
     q.add_argument("--video", required=True); q.add_argument("--ffmpeg", default="ffmpeg"); q.add_argument("--out", required=True)
     r = s.add_parser("merge"); r.add_argument("--plan", required=True); r.add_argument("--data", required=True); r.add_argument("--out", required=True)
