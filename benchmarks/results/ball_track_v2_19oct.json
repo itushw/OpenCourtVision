@@ -1042,5 +1042,63 @@
    "protocol": "2-fold: fit on train-point dumps -> score held-out; fit on held-out dumps -> learned last contact for train points (pw refits both halves)"
   },
   "pw_learned_last_contact": "snap: rally anchor moves to the nearest learned hit within 0.3 s; override: anchor = last learned hit"
+ },
+ "court_refit_20oct": {
+  "why": "PR #29: the 17 Oct phone moved up to ~107 px mid-match, so per-view court fits are stale on part of the match",
+  "method": "court_refit.py: one 1280x720 frame per point (a = start+0.5 s, b = end-0.5 s); ORB+RANSAC homography to the view's best-line-support frame; H_pt = H_view . S^-1 . D^-1 . S; kept only if court-line support improves by >0.02",
+  "drift_px_proxy": {
+   "a": {
+    "median": 3.7,
+    "p90": 35.2,
+    "max": 126.8,
+    "refit_kept": 39
+   },
+   "b": {
+    "median": 4.4,
+    "p90": 51.3,
+    "max": 297.5,
+    "refit_kept": 34,
+    "note": "max from 2 end frames that caught a re-aim (points 114, 144)"
+   }
+  },
+  "stale_spans": "points 47-53 (end of view 0): 85-127 px, line support 0.44-0.48 stale -> 0.67-0.77 refit; points 56-66 (start of view 1): 15-60 px, 0.37-0.42 -> 0.67-0.72",
+  "bounce_effect": "bounces mapped with stale vs refit H (frame a, refit kept, 39 points): 94 bounces, shift median 0.48 m p90 2.76 m; side flips 1, in/out flips 1; last bounce of the point: 0 side, 0 in/out flips",
+  "rule_verdicts_changed": {
+   "bounce": 0,
+   "net": "1 (frame b, point 47: none -> net)"
+  },
+  "point_winner": {
+   "casg6_x": {
+    "EU_S6_all": 0.673,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.624,
+    "US_S6_ho": 0.608
+   },
+   "refit_a": {
+    "EU_S6_all": 0.673,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.624,
+    "US_S6_ho": 0.608
+   },
+   "refit_b": {
+    "EU_S6_all": 0.693,
+    "EU_S6_ho": 0.706,
+    "US_S6_all": 0.624,
+    "US_S6_ho": 0.608
+   },
+   "refit_a_all": {
+    "EU_S6_all": 0.673,
+    "EU_S6_ho": 0.667,
+    "US_S6_all": 0.624,
+    "US_S6_ho": 0.608
+   },
+   "refit_b_all": {
+    "EU_S6_all": 0.683,
+    "EU_S6_ho": 0.686,
+    "US_S6_all": 0.634,
+    "US_S6_ho": 0.627
+   }
+  },
+  "verdict": "drift does not drive the point-winner errors here: no bounce verdict changes; refit_b's +2 EU points (81, 87) are small-drift view-1 points moved by hitter-side features, i.e. noise. Tracks (pw_tracks player filtering) were not rebuilt with the refit."
  }
 }
