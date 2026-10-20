@@ -19,6 +19,7 @@ def main():
     argv = sys.argv[1:]; cut = argv.index("--") if "--" in argv else len(argv)
     ap = argparse.ArgumentParser(); ap.add_argument("--pw_stages", required=True); ap.add_argument("--refit", required=True)
     ap.add_argument("--all", action="store_true", help="use every drift-based refit, not only those that improve line support")
+    ap.add_argument("--log_rules", help="write the bounce-rule verdict with the stale and the refit court per point (JSON)")
     a = ap.parse_args(argv[:cut]); rest = argv[cut + 1:]
     R = json.load(open(a.refit))
     labels = json.load(open(rest[rest.index("--labels") + 1]))["points"]
@@ -26,7 +27,7 @@ def main():
     H_by = {}
     for r in R["points"]:
         if r.get("drift_px") is not None and (r["refit"] or a.all):
-            H_by[r["idx"]] = r["H_img2court"]
+            H_by[r["idx"]] = r["H_refit"] if a.all and "H_refit" in r else r["H_img2court"]
     sys.path.insert(0, os.path.dirname(os.path.abspath(a.pw_stages)))
     spec = importlib.util.spec_from_file_location("pw_stages", a.pw_stages); pw = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pw)
@@ -37,13 +38,28 @@ def main():
         if i not in H_by:
             return v
         nv = object.__new__(pw.View); nv.__dict__.update(v.__dict__)
-        nv.H = np.asarray(H_by[i], float); nv.Hi = np.linalg.inv(nv.H); used[0] += 1
+        nv.H = np.asarray(H_by[i], float); nv.Hi = np.linalg.inv(nv.H); nv._stale = v; nv._idx = i; used[0] += 1
         return nv
 
     pw.view_at = view_at
+    log = {}
+
+    def logged(name, fn):
+        def f(r, x, view, *k, **kw):
+            res = fn(r, x, view, *k, **kw)
+            if hasattr(view, "_stale") and r:
+                st = fn(r, x, view._stale, *k, **kw)
+                log.setdefault(view._idx, dict(idx=view._idx))[name] = dict(stale=list(st), refit=list(res))
+            return res
+        return f
+
+    pw.RU.rule_bounce = logged("bounce", pw.RU.rule_bounce); pw.RU.rule_net = logged("net", pw.RU.rule_net)
     sys.argv = [a.pw_stages] + rest
     pw.main()
     print(f"court refit used on {used[0]} points", file=sys.stderr)
+    if a.log_rules:
+        ch = {n: sum(v[n]["stale"] != v[n]["refit"] for v in log.values() if n in v) for n in ("bounce", "net")}
+        json.dump(dict(points=sorted(log.values(), key=lambda v: v["idx"]), changed=ch), open(a.log_rules, "w"), indent=1)
 
 
 if __name__ == "__main__":

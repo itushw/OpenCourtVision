@@ -110,7 +110,7 @@ def main():
                 lsn = line_support(Hn, mk)
                 keep = lsn > ls[i] + 0.02
                 row.update(drift_px=round(float(np.max(np.linalg.norm(c_new - c_ref, axis=1))), 1), ls_refit=round(lsn, 3),
-                           refit=bool(keep), H_img2court=(Hn if keep else H).tolist())
+                           refit=bool(keep), H_img2court=(Hn if keep else H).tolist(), H_refit=Hn.tolist())
             out["points"].append(row)
     json.dump(out, open(a.out, "w"), indent=1)
     d = np.array([r["drift_px"] for r in out["points"] if r["drift_px"] is not None])
