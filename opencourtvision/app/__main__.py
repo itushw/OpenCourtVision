@@ -4,13 +4,17 @@ import json
 import os
 import sys
 
-from . import analyze as analyze_mod
-from . import quality, review
-from . import retrain as retrain_mod
-from . import session as sess
-from . import share as share_mod
-from . import taps as taps_mod
-from .tiers import catalogue
+from .. import privacy
+
+privacy.enable_beta()  # closed EU beta: on-device only unless VAMOS_BETA=0 (Ops V2/V7); before any model import
+
+from . import analyze as analyze_mod  # noqa: E402
+from . import quality, review  # noqa: E402
+from . import retrain as retrain_mod  # noqa: E402
+from . import session as sess  # noqa: E402
+from . import share as share_mod  # noqa: E402
+from . import taps as taps_mod  # noqa: E402
+from .tiers import catalogue  # noqa: E402
 
 
 def _out(obj):
