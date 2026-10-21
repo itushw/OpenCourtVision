@@ -135,3 +135,17 @@ PID_A_NEAR_FIRST_BLOCK=1 python tools/player_id/pid_run.py eval --out ~/VamosFoo
 ```
 
 Outputs (crops, truth, per-match models, check set) stay in the private run folder and are never committed.
+
+## Privacy gates for the closed EU beta (Ops V6/V7, 21 Oct 2026)
+
+- **Appearance data is per match, in memory only.** OSNet embeddings and CIELAB colour histograms live inside one
+  `IDTracker`. It returns slot ids and margins only, refuses pickling/copying, and `end_match()` (or leaving a
+  `with IDTracker() as tr:` block) drops every template. A new match uses a new tracker, so nothing carries across
+  matches and there is no "recognise this person" profile. Use `players.strip_appearance()` before saving any frames or
+  detections. Enforced by `tests/test_players_privacy.py`, which includes a static check that nothing outside
+  `players/` reads these features.
+- **The research tool is not the product.** `tools/player_id/pid_run.py` caches features of Antony's own match under a
+  private `--out` folder so the eval can be re-run. It refuses to run when `VAMOS_BETA=1` and is never packaged.
+- **OSNet weights (V7):** taken from `VAMOS_MODEL_DIR/osnet/` (bundled) or the cache. In beta mode the only download
+  allowed is from our EU host (`VAMOS_MODEL_HOST`); otherwise the OSNet cue is disabled. Google Drive is not used.
+  Note that the MSMT17 training set is research-only, so Legal has to clear it before the weights ship.

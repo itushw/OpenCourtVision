@@ -16,6 +16,11 @@ Per point (frames of one point, in-play detections only, <= 2 per side):
 
 Frame dicts: t, point, serve, set, server ('A'/'B'), parity, rside, near_team, dets (list of dicts: xy, side, and the
 cue features colour_box / colour_mask / osnet / head vectors, role_* + p_role_* on serve frames).
+
+Appearance data (Ops V6, closed EU beta; privacy notice v2 §4): OSNet embeddings and colour histograms live in this object's
+memory for ONE match only. The tracker never writes them anywhere, refuses to be pickled / copied / serialised, returns
+only slot ids and margins, and `end_match()` (or leaving a `with IDTracker() as tr:` block) drops every template. A new
+match needs a new tracker; nothing is carried across matches, so there is no "recognise this person" profile.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ from .cues import cosine, hellinger
 
 SLOTS = ("A1", "A2", "B1", "B2")
 TEAM = {"A1": "A", "A2": "A", "B1": "B", "B2": "B"}
+APPEARANCE_KEYS = ("colour_box", "colour_mask", "osnet", "head")   # per-match, in-memory only (Ops V6)
 APPEAR = {"colour_box": hellinger, "colour_mask": hellinger, "osnet": cosine, "head": cosine}
 ROLE = ("role_pos", "role_pose", "role_posenet")
 ALL_CUES = ("court", "motion", "role_pos", "colour_box", "colour_mask", "osnet", "head", "role_pose", "role_posenet")
@@ -61,6 +67,27 @@ class IDTracker:
         self.recorder = None                           # f(point_frames, comps, cost_rows) for learned fusion
         self.ms_feat, self.ms_track, self.n_frames = 0.0, 0.0, 0
         self.cue_used = {c: 0 for c in ALL_CUES}; self.decisions = 0
+
+    # ------------------------------------------------------------------ appearance data: in memory, one match (Ops V6)
+    def __reduce_ex__(self, protocol):
+        raise TypeError("IDTracker holds per-match appearance templates (OSNet / colour); it is never pickled, copied or saved")
+
+    def __getstate__(self):
+        raise TypeError("IDTracker holds per-match appearance templates (OSNet / colour); it is never pickled, copied or saved")
+
+    def end_match(self):
+        """Drop every appearance template, tap anchor and rotation memory. Call when the match ends."""
+        self.tmpl = {s: {} for s in SLOTS}
+        self.anchor = {}
+        self.rot, self.rcv = {}, {}
+        self.recorder = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.end_match()
+        return False
 
     # ------------------------------------------------------------------ taps
     def init(self, frame, mapping):

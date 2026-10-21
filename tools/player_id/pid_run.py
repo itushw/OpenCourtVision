@@ -8,6 +8,9 @@
 
 Everything it writes stays under --out (PRIVATE: frames, crops, labels-derived truth and models trained on this
 match are never committed). Run with nice 20 (tools/player_id/run_pid.sh); paths match the yield watcher.
+
+Research only, never shipped: unlike the app engine (opencourtvision.players, in memory per match, Ops V6) this tool caches
+OSNet / colour features of Antony's own match under --out so the eval can be re-run. It refuses to run in beta mode.
 """
 from __future__ import annotations
 
@@ -21,6 +24,8 @@ import time
 
 import numpy as np
 
+if os.environ.get("VAMOS_BETA", "").strip().lower() in ("1", "true", "yes", "on"):
+    sys.exit("pid_run.py is a research tool that caches appearance features; it never runs in a beta build (Ops V6)")
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
 from opencourtvision.players import geometry as G  # noqa: E402
 from opencourtvision.players.cues import COLOUR_DIM  # noqa: E402
