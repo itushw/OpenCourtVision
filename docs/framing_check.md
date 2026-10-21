@@ -7,7 +7,103 @@ short instruction.
 Code: `opencourtvision/framing/` (`check.py` checker, `synth.py` failure synthesis). Tests: `tests/test_framing_check.py`.
 Bench: `benchmarks/framing_check_17oct.py` → `benchmarks/results/framing_check_17oct*.json` (aggregate numbers only).
 
-## What it outputs
+## v2: five app-facing checks, one plain fix (21 Oct)
+
+The app shows five checks, each `ok` or `warn`, and **one** plain-language fix at a time (`opencourtvision/framing/status.py`):
+
+| check | warns when | example fix |
+|---|---|---|
+| `steady` | the court moved > 1% of the frame diagonal from the setup frame, or can't be re-found | "The phone moved. Put it back where it was, or tap Re-lock if the new spot is good." |
+| `baselines` | a corner of the near or far baseline is outside the picture | "Tilt the phone up, the far baseline is cut off." / "Turn the phone right, the near baseline is cut off." / "Move the phone back or switch to 0.5x, both baselines don't fit." |
+| `lines` | a sideline is cut off, or the lines are where the fit says but the picture barely shows them | "Turn the phone left, the left sideline is cut off." / "Can't see the court lines clearly. Wipe the lens or turn away from the glare." |
+| `level` | horizon roll > 4°, or the phone is too low for far-court calls | "Level the phone, it's tilted about 8°." / "Raise the phone, it's too low to see the far court well." |
+| `players` | nobody seen on one half over the live window | "Can't see the far players. Make sure the far side of the court is in the picture." |
+
+The fix shown is the first warning in that order: a moved phone makes everything else stale, a cut baseline usually
+also cuts a sideline, and players are the last thing worth nagging about. Missing players are not reported when the
+picture is soft or the phone moved (one cause, one fix).
+
+New in v2:
+- **Line evidence** (`line_report`): every court line is sampled under the current fit. Each line reports its share
+  inside the frame and its share on visible paint (white top-hat ridge, the same filter as the per-point court refit in
+  `tools/ball_track_v2/court_refit.py`). `lines_unclear` fires when under 35% of in-frame samples sit on paint
+  (17 Oct clean frames: ~0.8).
+- **Blur is not a move.** A detail measure (mean gradient at 320 px) is compared with the setup frame. When the picture
+  has lost more than half its detail, the checker reports `lines_unclear` and never `camera_moved`: ORB on a smudged
+  frame can produce a confident wrong homography. Laplacian variance was tried first and rejected, because a sigma-1 blur
+  alone drops it to 0.04×.
+- **Courtside benches:** a person standing more than 0.5 m outside a sideline and within 3 m of the net isn't counted
+  as a player. On 17 Oct, people sat there all match and counted as a near team.
+- **`boxes=None`** means "the detector didn't run this time", so there's no player call. An empty array means "ran
+  and saw nobody".
+- **`far_roi(H)`**: a crop rect around the far half for a second detector pass. Far players are about 20 px tall at
+  640×360.
+- **Engine call** `opencourtvision/framing/api.py`: `FramingSession().setup(frame, court_corners=[4 taps])`, then
+  `check(frame, person_boxes)` at ~1 Hz, and `relock(frame)`. It returns JSON with schema `vamos.framing.v1` and the
+  fields `status`, `fix`, `checks`, `counts`, `drift_px` and `ms`. Live defaults for 1 Hz: a 5 s team window, and a
+  warning must hold for 2 checks. When #28 lands, it can re-export this as `api.framing_session`.
+- **Debug overlay** `opencourtvision/framing/overlay.py`: court lines, person boxes, the fix banner and check chips. For
+  docs and benches only.
+- Privacy: only boxes are used, with no faces, pose or identity features. The session keeps the setup frame and fit in
+  memory and writes nothing.
+
+### v2 evaluation (`benchmarks/framing_check_eval.py` → `benchmarks/results/framing_check_eval.json`)
+
+Data: the per-point court-refit frames of 17 Oct (2 frames per point, 1280×720 proxies, checked at 640×360 gray).
+Truth comes from the per-point ORB court fits (`H_refit`), never from the checker. View 2 (3 points) is excluded
+because its stored auto court fit landed on the fence, so it can't serve as truth. RF-DETR Nano (384, conf 0.5) runs on
+the exact pixels checked, including every edited frame, as a full frame plus a far-court crop merged by NMS.
+
+Cases:
+- `same_point`: one frame of a point checked against the point's other frame.
+- `view_drift`: every point checked against the view's setup frame, which includes the real creep on points 46–53.
+- `synthetic`: shift, rotate, zoom, tilt, squash and zoom-out.
+- `fullframe`: the same view zoomed out until the whole court fits, which is the "good framing" control.
+- `blur` / `haze`: lens smudge, fog or glare at a mild and a bad level.
+- `erase_far` / `erase_near`: that team's pixels are replaced by the empty-court median background of the view, then the
+  detector is re-run.
+- `live`: each view in time order through the debounced live checker.
+
+| check | precision | recall | false-alarm rate (truth ok) |
+|---|---|---|---|
+| steady (camera moved) | 1.000 | 0.985 (135/137) | 0.000 (0/989) |
+| baselines | 1.000 | 0.997 | 0.000 (0/102) |
+| lines (cut or unclear) | 1.000 | 0.997 | 0.000 (0/102) |
+| lines unclear (blur/haze only) | 1.000 | 1.000 (196/196) | 0.000 (0/196 mild) |
+| level | 1.000 | 0.760 (rotate 15/15; squash mid-recording 4/10) | 0.000 |
+| players (team missing) | 0.965 | 0.974 (far 98/98, near 93/98) | 0.006 (7/1078) |
+
+- **Real camera move, 17 Oct points 47–53: 12/12 caught.** The refit measured 85–127 px of max-corner drift at
+  1280 px, which is about 28 px of mean court shift at 640.
+- **False alarms on real unedited footage:** 1 of 98 frames had a single-frame false warning (players). In live mode
+  there were 0 false warnings in 196 checks.
+- **Whole-court "good framing" control:** 4 of 98 frames had any warning, all of them players, either far players
+  too small after the zoom-out or frames between points with nobody on court.
+- The baselines and lines negatives come only from the zoomed-out controls (102). On 17 Oct the near-right corner was
+  out of frame in every real frame, so those real frames are true positives.
+- The two `steady` misses are the debounce in live mode (the first check after a move).
+- `level` misses are squash warps while recording: ORB can't re-find the court, so it reports `steady` instead. At
+  setup, the fit comes from the tap and `level` is exact.
+
+**Latency on the box CPU** (x86-64, unloaded, 640×360):
+- full check (ORB drift + lines + geometry + players), 1 thread: median **19 ms**, p95 24 ms
+- setup-screen check without tracking: **0.7 ms**
+- RF-DETR Nano 384 full frame + far crop, 4 threads: median 135 ms
+- RF-DETR Nano full frame only, 1 thread: about 200–250 ms
+
+On the phone the person boxes come from Apple Vision on the ANE, not from this CPU number. At 1 check per second the
+checker itself uses about 2% of one core.
+
+Not measured or stubbed in v2:
+- Consecutive 1 Hz frames. The live numbers use the per-point frames in time order (tens of seconds apart), so
+  detector misses there are less correlated than on a real 1 Hz stream.
+- Auto court detection. The fit still comes from the 4-corner setup tap. A wrong tap shows up as low line support,
+  but there's no dedicated "re-tap" message yet.
+- A "2 players per side" rule. Players are counted as "nobody on that half". On 17 Oct a 2-per-side rule would fire
+  constantly, because one near player was often off the right edge. That case is already caught by `baselines`, since
+  the near-right corner is out.
+
+## What it outputs (v1 verdicts, still in Verdict.warnings)
 
 `FramingChecker(size, players_per_side).lock(ref_frame, H)` once the court fit exists, then `check(frame, person_boxes)` →
 
@@ -85,31 +181,52 @@ unloaded run gave 18 ms. p95 was 150–180 ms while the box was heavily loaded (
 Estimated budget: ~25–40 ms of work per check at 2 Hz. That's well under 10% of one core plus brief ANE use, so it fits
 next to 4K/60 recording on iPhone 12 and newer. Older phones can check at 1 Hz.
 
-### Swift UI sketch (not built)
+### SwiftUI overlay sketch (UNCOMPILED: never built or run, for shape only)
 
 ```swift
+// UNCOMPILED SKETCH. FramingModel calls the engine at ~1 Hz on the capture queue and publishes vamos.framing.v1.
+struct FramingCheck: Decodable { let status: String; let fix: String? }
+struct FramingResult: Decodable {
+    let status: String                       // "ok" | "warn"
+    let fix: String?                         // the one plain-language fix to show now
+    let checks: [String: FramingCheck]       // steady, baselines, lines, level, players
+}
+
 struct FramingOverlay: View {
-    @ObservedObject var check: FramingModel          // publishes Verdict at 2-5 Hz from the capture queue
+    @ObservedObject var model: FramingModel  // .result: FramingResult?, .courtPath: Path (from the tracked fit), .isRecording
+    private let order = ["steady", "baselines", "lines", "level", "players"]
     var body: some View {
         ZStack(alignment: .top) {
-            CourtOutline(corners: check.cornersPx)   // drawn from H: green sides; cut sides red and dashed toward the edge
-                .stroke(check.verdict == .ok ? .green : .red, lineWidth: 3)
-            if let hint = check.shownHint {          // debounced: only after 3 checks in a row
-                Label(hint, systemImage: check.icon) // e.g. "arrow.up.and.down" for tilt, "iphone.gen3.radiowaves..." for moved
-                    .padding(10).background(.ultraThinMaterial, in: Capsule())
+            model.courtPath.stroke(model.result?.status == "ok" ? Color.green : Color.red, lineWidth: 3)
+            if let fix = model.result?.fix {
+                Text(fix).font(.headline).padding(10)
+                    .background(.ultraThinMaterial, in: Capsule()).padding(.top, 12)
+            } else if !model.isRecording {
+                Label("Looks good. Ready to record.", systemImage: "checkmark.circle.fill").padding(.top, 12)
             }
-            HStack { TeamChip("Far", ok: check.farOK); TeamChip("Near", ok: check.nearOK) }
-                .frame(maxHeight: .infinity, alignment: .bottom)
+            HStack(spacing: 6) {
+                ForEach(order, id: \.self) { name in
+                    let ok = model.result?.checks[name]?.status != "warn"
+                    Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(ok ? .green : .orange)
+                }
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 16)
         }
-        .onChange(of: check.verdict) { v in if v == .cameraMoved && check.isRecording { Haptics.warning() } }
+        .onChange(of: model.result?.checks["steady"]?.status) { s in
+            if s == "warn" && model.isRecording { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+        }
     }
 }
-// Setup: tap 4 corners -> lock(H). Record stays enabled ("Record anyway") but shows the hint.
-// Recording: camera_moved -> haptic + banner "Phone moved: tap to re-lock"; the session logs the time so the engine
-// refits from that point (no point dropped).
+// Setup: tap 4 corners -> session.setup. Record stays enabled ("Record anyway"), with the fix shown.
+// Recording: steady=warn -> haptic + banner with a "Re-lock" button -> session.relock; the time is logged so the engine
+// refits from there (no point dropped).
 ```
 
 ## Licences
 No new dependencies. Uses numpy (BSD-3) and opencv-python (Apache-2.0), both already in `dev` / `reel` extras. The bench
 reads detector outputs the Mac bench produced earlier (RF-DETR: Apache-2.0; Apple Vision: system framework). No AGPL
 code is imported.
+
+v2 adds no runtime dependency. The v2 bench runs RF-DETR Nano (`rfdetr`, Apache-2.0) from a separate box-only venv; it
+is not imported by the package, and the weights aren't bundled.

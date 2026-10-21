@@ -6,6 +6,8 @@ baseline 0..23.77, net at 11.885). H maps court -> image px of the checked frame
 Verdicts (priority order; every active one is listed in Verdict.warnings, the first is Verdict.verdict):
   camera_moved       court fit drifted more than DRIFT_FRAC of the frame diagonal from the fit locked at setup
   court_cut_off      a court corner / line is outside the frame (Verdict.cut lists which corners and sides)
+  lines_unclear      the court lines are where the fit says, but the picture barely shows them (smudged lens, glare,
+                     dusk, heavy blur): share of in-frame line samples on a bright thin ridge < LINES_MIN
   too_low_or_tilted  horizon roll > ROLL_DEG, or the far half too foreshortened (phone too low) for far-court calls
   far_team_missing   fewer than players_per_side people standing in the far half / near half over the last WINDOW
   near_team_missing  frames (live), or in this frame (single-frame call)
@@ -24,7 +26,9 @@ CHECK = dict(
     DRIFT_FRAC=0.01,        # camera_moved when visible court points moved > 1% of the frame diagonal (~7 px at 640x360)
     ROLL_DEG=4.0,           # horizon roll above this -> level the phone
     ELEV_MIN_DEG=3.5,       # viewing elevation at the far baseline below this -> phone too low (17 Oct setup: 5.3-5.6 deg)
-    ZONE_X=(-4.0, COURT_W + 4.0), ZONE_Y=(-6.5, COURT_L + 6.5),   # play zone for counting players (excludes benches)
+    ZONE_X=(-4.0, COURT_W + 4.0), ZONE_Y=(-6.5, COURT_L + 6.5),   # play zone for counting players
+    BENCH=(0.5, 3.0),       # not a player: > 0.5 m outside a sideline and within 3 m of the net (courtside benches;
+                            # 17 Oct had people sitting there all match, counted as a near "team" before this)
     WINDOW=20,              # live: frames in the team-presence window (2 s at 10 Hz)
     PRESENT_MIN=0.3,        # live: a side is present if it shows enough players in >= 30% of the window
     DEBOUNCE=3,             # live: a warning must hold this many consecutive checks before it is shown
@@ -32,9 +36,19 @@ CHECK = dict(
     HALF_VISIBLE_MIN=0.5,   # a half that is mostly out of frame is reported as court_cut_off, not as a missing team
     MOTION="homography",    # drift model: "homography" (ORB + RANSAC 8-dof, sees pitch/yaw) or "similarity" (ball.geometry)
     ORB_N=1500, MIN_INLIERS=25,
+    LINE_IN_MIN=0.98,       # a line counts as "in frame" when at least this share of it is inside the picture
+    LINES_MIN=0.35,         # lines_unclear when under this share of in-frame line samples sit on a visible white line
+                            # (17 Oct clean frames with the tracked fit: ~0.8; see docs/framing_check.md)
+    TOPHAT_K=7, TOPHAT_T=14,  # line ridge filter at 640 px wide (kernel scales with width)
+    SHARP_MIN=0.5,          # the picture lost > half its detail vs setup -> blur / smudge (lines_unclear), never "moved"
 )
-VERDICTS = ("camera_moved", "court_cut_off", "too_low_or_tilted", "far_team_missing", "near_team_missing", "ok")
+VERDICTS = ("camera_moved", "court_cut_off", "lines_unclear", "too_low_or_tilted", "far_team_missing", "near_team_missing", "ok")
 CORNERS = dict(near_left=(0.0, 0.0), near_right=(COURT_W, 0.0), far_right=(COURT_W, COURT_L), far_left=(0.0, COURT_L))
+LINES = dict(near_baseline=((0.0, 0.0), (COURT_W, 0.0)), far_baseline=((0.0, COURT_L), (COURT_W, COURT_L)),
+             left_sideline=((0.0, 0.0), (0.0, COURT_L)), right_sideline=((COURT_W, 0.0), (COURT_W, COURT_L)),
+             left_singles=((1.37, 0.0), (1.37, COURT_L)), right_singles=((COURT_W - 1.37, 0.0), (COURT_W - 1.37, COURT_L)),
+             near_service=((1.37, 5.485), (COURT_W - 1.37, 5.485)), far_service=((1.37, COURT_L - 5.485), (COURT_W - 1.37, COURT_L - 5.485)),
+             centre_service=((COURT_W / 2, 5.485), (COURT_W / 2, COURT_L - 5.485)))
 SIDES = dict(near_baseline=("near_left", "near_right"), far_baseline=("far_left", "far_right"),
              left_sideline=("near_left", "far_left"), right_sideline=("near_right", "far_right"))
 
@@ -83,24 +97,70 @@ def geometry_warnings(H, size, p=None):
     """-> (warnings list, cut dict(corners=[...], sides=[...], edges=[...]), info)."""
     p = {**CHECK, **(p or {})}
     W, Hh = size; mx, my = p["EDGE_FRAC"] * W, p["EDGE_FRAC"] * Hh
-    out_c, edges = [], set()
+    out_c, edges, over = [], set(), {}
     for k, ((u, v), front) in court_corners_px(H).items():
         if not front:
-            out_c.append(k); edges.add("top" if k.startswith("far") else "bottom"); continue
-        bad = False
-        if u < mx: edges.add("left"); bad = True
-        if u > W - mx: edges.add("right"); bad = True
-        if v < my: edges.add("top"); bad = True
-        if v > Hh - my: edges.add("bottom"); bad = True
-        if bad: out_c.append(k)
+            e = "top" if k.startswith("far") else "bottom"
+            out_c.append(k); edges.add(e); over[k] = {e: float("inf")}; continue
+        o = {}
+        if u < mx: o["left"] = mx - u
+        if u > W - mx: o["right"] = u - (W - mx)
+        if v < my: o["top"] = my - v
+        if v > Hh - my: o["bottom"] = v - (Hh - my)
+        if o: out_c.append(k); edges.update(o); over[k] = {e: round(float(x), 1) for e, x in o.items()}
     sides = [s for s, (a, b) in SIDES.items() if a in out_c or b in out_c]
     warn = []
     if out_c: warn.append("court_cut_off")
     roll = horizon_roll_deg(H); elev = far_elevation_deg(H)
     low = elev < p["ELEV_MIN_DEG"]
     if abs(roll) > p["ROLL_DEG"] or low: warn.append("too_low_or_tilted")
-    return warn, dict(corners=out_c, sides=sides, edges=sorted(edges)), dict(roll_deg=round(roll, 2), elevation_deg=round(elev, 2),
+    return warn, dict(corners=out_c, sides=sides, edges=sorted(edges), over_px=over), dict(roll_deg=round(roll, 2), elevation_deg=round(elev, 2),
                                                                               too_low=bool(low), tilted=bool(abs(roll) > p["ROLL_DEG"]))
+
+
+def line_mask(gray, p=None):
+    """Bright thin ridges (court paint) as a 0/1 mask: white top-hat, threshold, 3x3 dilate. Same filter as the per-point
+    court refit (tools/ball_track_v2/court_refit.py), sized for a 640 px wide check frame."""
+    import cv2
+    p = {**CHECK, **(p or {})}
+    g = np.asarray(gray)
+    if g.ndim == 3: g = cv2.cvtColor(g, cv2.COLOR_BGR2GRAY)
+    k = max(5, int(round(p["TOPHAT_K"] * g.shape[1] / 640)) | 1)
+    th = cv2.morphologyEx(g, cv2.MORPH_TOPHAT, cv2.getStructuringElement(cv2.MORPH_RECT, (k, k)))
+    return cv2.dilate((th > p["TOPHAT_T"]).astype(np.uint8), np.ones((3, 3), np.uint8))
+
+
+def line_report(H, size, gray=None, n=40, p=None):
+    """Per court line: share inside the frame, and (with a frame) share of those in-frame samples on visible paint.
+    -> dict(lines={name: dict(in_frame, support)}, support=overall support or None)."""
+    W, Hh = size; Hn = normalise_H(H)
+    m = None if gray is None else line_mask(gray, p)
+    out = {}; hit = tot = 0
+    s = np.linspace(0, 1, n)[:, None]
+    for name, (a, b) in LINES.items():
+        q, w = _proj(Hn, (1 - s) * np.array(a) + s * np.array(b))
+        ok = (w > 0) & (q[:, 0] >= 0) & (q[:, 0] < W) & (q[:, 1] >= 0) & (q[:, 1] < Hh)
+        sup = None
+        if m is not None and ok.any():
+            qq = q[ok].astype(int); on = int(m[qq[:, 1], qq[:, 0]].sum()); hit += on; tot += len(qq); sup = round(on / len(qq), 3)
+        out[name] = dict(in_frame=round(float(ok.mean()), 3), support=sup)
+    return dict(lines=out, support=round(hit / tot, 3) if tot else None)
+
+
+def far_roi(H, size, pad_m=(2.0, 3.0), min_w=160):
+    """Crop rect (x0, y0, x1, y1) around the far half of the court, for a second detector pass: far players are ~20 px
+    tall at 640x360 and a full-frame detector misses many (same idea as the Apple Vision far-ROI pass). None if not visible."""
+    W, Hh = size
+    pts = [(-pad_m[0], NET_Y), (COURT_W + pad_m[0], NET_Y), (COURT_W + pad_m[0], COURT_L + pad_m[1]), (-pad_m[0], COURT_L + pad_m[1])]
+    q, w = _proj(normalise_H(H), pts)
+    if (w <= 0).any(): return None
+    x0, y0 = q.min(0); x1, y1 = q.max(0)
+    y0 -= 0.6 * (y1 - y0)                               # room for the players' bodies above their feet
+    x0, y0, x1, y1 = max(0, int(x0)), max(0, int(y0)), min(W, int(np.ceil(x1))), min(Hh, int(np.ceil(y1)))
+    if x1 - x0 < 8 or y1 - y0 < 8: return None
+    if x1 - x0 < min_w:
+        c = (x0 + x1) / 2; x0, x1 = max(0, int(c - min_w / 2)), min(W, int(c + min_w / 2))
+    return x0, y0, x1, y1
 
 
 def _boxes(boxes):
@@ -120,6 +180,8 @@ def players_by_side(H, boxes, p=None):
     Hi = np.linalg.inv(normalise_H(H))
     c, w = _proj(Hi, feet)
     ok = (w != 0) & (c[:, 0] >= p["ZONE_X"][0]) & (c[:, 0] <= p["ZONE_X"][1]) & (c[:, 1] >= p["ZONE_Y"][0]) & (c[:, 1] <= p["ZONE_Y"][1])
+    bench = ((c[:, 0] < -p["BENCH"][0]) | (c[:, 0] > COURT_W + p["BENCH"][0])) & (np.abs(c[:, 1] - NET_Y) < p["BENCH"][1])
+    ok &= ~bench
     return dict(near=int((ok & (c[:, 1] < NET_Y)).sum()), far=int((ok & (c[:, 1] >= NET_Y)).sum()))
 
 
@@ -131,6 +193,17 @@ def drift_px(H_a, H_b, size):
     vis = (wa > 0) & (wb > 0) & (a[:, 0] >= 0) & (a[:, 0] < W) & (a[:, 1] >= 0) & (a[:, 1] < Hh)
     if not vis.any(): return float("inf")
     return float(np.hypot(*(a[vis] - b[vis]).T).mean())
+
+
+def _sharpness(gray):
+    """Picture detail: mean gradient magnitude at 320 px wide. Lens smudge, fog or focus loss lower it; zooming in or
+    moving the phone barely does (17 Oct: blur sigma 4 -> 0.41x, haze to 20% contrast -> 0.2x, zoom 1.5x -> 0.94x).
+    Laplacian variance was tried first and rejected: sigma-1 blur alone drops it to 0.04x (sensor noise dominates)."""
+    import cv2
+    g = np.asarray(gray)
+    if g.ndim == 3: g = cv2.cvtColor(g, cv2.COLOR_BGR2GRAY)
+    s = cv2.resize(g, (320, max(1, int(round(320 * g.shape[0] / g.shape[1])))), interpolation=cv2.INTER_AREA).astype(np.float32)
+    return float(np.mean(np.hypot(cv2.Sobel(s, cv2.CV_32F, 1, 0), cv2.Sobel(s, cv2.CV_32F, 0, 1))))
 
 
 def _to_bgr(gray):
@@ -150,6 +223,7 @@ def _hint(warnings, cut, info, counts, pps):
         if "bottom" in e: return "tilt down"
         if "left" in e: return "turn phone left"
         if "right" in e: return "turn phone right"
+    if w == "lines_unclear": return "wipe the lens / check the light"
     if w == "too_low_or_tilted":
         if info.get("tilted"):
             return f"level the phone (rotate {abs(info['roll_deg']):.0f}° {'clockwise' if info['roll_deg'] > 0 else 'anticlockwise'})"
@@ -170,10 +244,14 @@ class Verdict:
     drift_frac: float = None
     info: dict = field(default_factory=dict)
     shown: list = field(default_factory=list)     # live: debounced warnings to actually display
+    checks: dict = field(default_factory=dict)    # the five app-facing checks: {name: {"status": "ok"|"warn", "fix": str|None}}
+    fix: str = None                               # the one plain-language fix to show now (None when all ok)
+    H: object = None                              # court fit used for this check (court m -> check-frame px), for drawing
 
     def to_dict(self):
         return dict(verdict=self.verdict, warnings=list(self.warnings), hint=self.hint, cut=self.cut, counts=self.counts,
-                    drift_px=self.drift_px, drift_frac=self.drift_frac, info=self.info, shown=list(self.shown))
+                    drift_px=self.drift_px, drift_frac=self.drift_frac, info=self.info, shown=list(self.shown),
+                    checks=self.checks, fix=self.fix)
 
 
 class FramingChecker:
@@ -189,6 +267,7 @@ class FramingChecker:
     def lock(self, ref_gray, H):
         self.H_lock = normalise_H(H); self.ref = None if ref_gray is None else _to_bgr(ref_gray)
         self._ref_feat = None; self.hist.clear(); self.streak = {}
+        self._ref_sharp = None if ref_gray is None else _sharpness(ref_gray)
         return self
 
     def estimate_H(self, gray, boxes=None):
@@ -223,18 +302,27 @@ class FramingChecker:
 
     def check(self, gray, boxes=None, live=True, track=True):
         p = self.p; diag = float(np.hypot(*self.size))
-        H = self.H_lock; d = None; moved = False; tinfo = {}
+        H = self.H_lock; d = None; moved = False; tinfo = {}; blurred = False
         if track and self.ref is not None:
             Hn, tinfo = self.estimate_H(gray, boxes)
-            if Hn is None:
-                moved = True; d = float("inf")              # the court is not where it was: treat as moved
+            sharp = _sharpness(gray) / max(self._ref_sharp or 1e-9, 1e-9)
+            tinfo = {**tinfo, "sharpness_ratio": round(sharp, 3)}
+            if sharp < p["SHARP_MIN"]:
+                blurred = True                                  # the picture went soft: feature matches are not trustworthy;
+            elif Hn is None:                                    # say so, don't call it a move
+                moved = True; d = float("inf")                  # the court is not where it was: treat as moved
             else:
                 d = drift_px(self.H_lock, Hn, self.size); moved = d > p["DRIFT_FRAC"] * diag; H = normalise_H(Hn)
         warns, cut, info = geometry_warnings(H, self.size, p)
+        lr = line_report(H, self.size, gray, p=p)
+        info["lines"] = lr["lines"]; info["line_support"] = lr["support"]
+        if blurred or (not moved and lr["support"] is not None and lr["support"] < p["LINES_MIN"]): warns.append("lines_unclear")
         counts = players_by_side(H, boxes, p)
-        self.hist.append(counts)
+        if boxes is not None: self.hist.append(counts)     # boxes=None: the detector did not run this time; no player call
         need = min(self.pps, p["TEAM_MIN"])
-        if live and len(self.hist) >= 3:
+        if boxes is None and (not live or len(self.hist) < 3):
+            far_missing = near_missing = False
+        elif live and len(self.hist) >= 3:
             pres = {s: np.mean([c[s] >= need for c in self.hist]) for s in ("far", "near")}
             far_missing, near_missing = pres["far"] < p["PRESENT_MIN"], pres["near"] < p["PRESENT_MIN"]
         else:
@@ -251,6 +339,9 @@ class FramingChecker:
             self.streak[v] = self.streak.get(v, 0) + 1 if v in warns else 0
         shown = [v for v in warns if self.streak.get(v, 0) >= p["DEBOUNCE"]] if live else list(warns)
         info.update(transfer=tinfo)
-        return Verdict(verdict=warns[0] if warns else "ok", warnings=warns, hint=_hint(warns, cut, info, counts, self.pps),
-                       cut=cut, counts=counts, drift_px=None if d is None else round(d, 2),
-                       drift_frac=None if d is None else (round(d / diag, 5) if np.isfinite(d) else None), info=info, shown=shown)
+        v = Verdict(verdict=warns[0] if warns else "ok", warnings=warns, hint=_hint(warns, cut, info, counts, self.pps),
+                    cut=cut, counts=counts, drift_px=None if d is None else round(d, 2),
+                    drift_frac=None if d is None else (round(d / diag, 5) if np.isfinite(d) else None), info=info, shown=shown, H=H)
+        from .status import summarise
+        v.checks, v.fix = summarise(v, live=live, p=p)
+        return v

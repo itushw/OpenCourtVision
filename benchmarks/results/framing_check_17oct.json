@@ -30,6 +30,10 @@
    -6.5,
    30.27
   ],
+  "BENCH": [
+   0.5,
+   3.0
+  ],
   "WINDOW": 20,
   "PRESENT_MIN": 0.3,
   "DEBOUNCE": 3,
@@ -37,7 +41,12 @@
   "HALF_VISIBLE_MIN": 0.5,
   "MOTION": "homography",
   "ORB_N": 1500,
-  "MIN_INLIERS": 25
+  "MIN_INLIERS": 25,
+  "LINE_IN_MIN": 0.98,
+  "LINES_MIN": 0.35,
+  "TOPHAT_K": 7,
+  "TOPHAT_T": 14,
+  "SHARP_MIN": 0.5
  },
  "drift_threshold_px": 7.34,
  "ambiguous_drift_cases_unscored": 135,
@@ -52,7 +61,7 @@
   "synthetic_shift": 97,
   "real_move": 177
  },
- "detector_sees_2plus2": 0.752,
+ "detector_sees_2plus2": 0.673,
  "drift_scan": {
   "per_view_max_px": {
    "0": 30.88,
@@ -497,9 +506,9 @@
   }
  },
  "latency_ms": {
-  "full_median": 26.33,
-  "full_p95": 181.3,
-  "geometry_only_median": 0.285,
+  "full_median": 18.98,
+  "full_p95": 27.11,
+  "geometry_only_median": 0.708,
   "threads": 1,
   "cpu": "x86_64",
   "frame": "640x360 gray"

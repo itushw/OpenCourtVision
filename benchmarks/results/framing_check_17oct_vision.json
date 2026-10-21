@@ -10,7 +10,7 @@
   3
  ],
  "detector": "vision_full_roi",
- "conf": 0.0,
+ "conf": 0.5,
  "seed": 17,
  "reps": 2,
  "size": [
@@ -30,6 +30,10 @@
    -6.5,
    30.27
   ],
+  "BENCH": [
+   0.5,
+   3.0
+  ],
   "WINDOW": 20,
   "PRESENT_MIN": 0.3,
   "DEBOUNCE": 3,
@@ -37,7 +41,12 @@
   "HALF_VISIBLE_MIN": 0.5,
   "MOTION": "homography",
   "ORB_N": 1500,
-  "MIN_INLIERS": 25
+  "MIN_INLIERS": 25,
+  "LINE_IN_MIN": 0.98,
+  "LINES_MIN": 0.35,
+  "TOPHAT_K": 7,
+  "TOPHAT_T": 14,
+  "SHARP_MIN": 0.5
  },
  "drift_threshold_px": 7.34,
  "ambiguous_drift_cases_unscored": 135,
@@ -52,13 +61,13 @@
   "synthetic_shift": 97,
   "real_move": 177
  },
- "detector_sees_2plus2": 0.739,
+ "detector_sees_2plus2": 0.644,
  "drift_scan": {
   "per_view_max_px": {
-   "0": 30.25,
+   "0": 30.2,
    "1": 108.83,
    "2": 0.42,
-   "3": 73.67
+   "3": 73.87
   },
   "frames_over_threshold": 135,
   "of": 303,
@@ -90,11 +99,11 @@
   },
   "too_low_or_tilted": {
    "precision": 1.0,
-   "recall": 0.687,
-   "f1": 0.814,
-   "tp": 79,
+   "recall": 0.696,
+   "f1": 0.821,
+   "tp": 80,
    "fp": 0,
-   "fn": 36,
+   "fn": 35,
    "tn": 1476
   },
   "far_team_missing": {
@@ -107,22 +116,22 @@
    "tn": 484
   },
   "near_team_missing": {
-   "precision": 0.984,
+   "precision": 0.962,
    "recall": 1.0,
-   "f1": 0.992,
+   "f1": 0.981,
    "tp": 303,
-   "fp": 5,
+   "fp": 12,
    "fn": 0,
-   "tn": 500
+   "tn": 493
   },
   "corner_out": {
-   "precision": 0.988,
-   "recall": 0.972,
+   "precision": 0.987,
+   "recall": 0.973,
    "f1": 0.98,
-   "tp": 1831,
-   "fp": 23,
-   "fn": 52,
-   "tn": 4458
+   "tp": 1832,
+   "fp": 25,
+   "fn": 51,
+   "tn": 4456
   }
  },
  "by_case": {
@@ -168,9 +177,9 @@
     "recall": null,
     "f1": null,
     "tp": 0,
-    "fp": 2,
+    "fp": 5,
     "fn": 0,
-    "tn": 200
+    "tn": 197
    },
    "corner_out": {
     "precision": 1.0,
@@ -212,11 +221,11 @@
    },
    "corner_out": {
     "precision": 1.0,
-    "recall": 0.985,
-    "f1": 0.992,
-    "tp": 128,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 130,
     "fp": 0,
-    "fn": 2,
+    "fn": 0,
     "tn": 278
    }
   },
@@ -287,13 +296,13 @@
     "tn": 290
    },
    "near_team_missing": {
-    "precision": 0.99,
+    "precision": 0.977,
     "recall": 1.0,
-    "f1": 0.995,
+    "f1": 0.989,
     "tp": 303,
-    "fp": 3,
+    "fp": 7,
     "fn": 0,
-    "tn": 300
+    "tn": 296
    },
    "corner_out": {
     "precision": 1.0,
@@ -402,11 +411,11 @@
    },
    "too_low_or_tilted": {
     "precision": 1.0,
-    "recall": 0.234,
-    "f1": 0.379,
-    "tp": 11,
+    "recall": 0.255,
+    "f1": 0.407,
+    "tp": 12,
     "fp": 0,
-    "fn": 36,
+    "fn": 35,
     "tn": 38
    },
    "corner_out": {
@@ -449,11 +458,11 @@
    },
    "corner_out": {
     "precision": 1.0,
-    "recall": 1.0,
-    "f1": 1.0,
-    "tp": 126,
+    "recall": 0.992,
+    "f1": 0.996,
+    "tp": 125,
     "fp": 0,
-    "fn": 0,
+    "fn": 1,
     "tn": 262
    }
   },
@@ -486,20 +495,20 @@
     "tn": 177
    },
    "corner_out": {
-    "precision": 0.885,
+    "precision": 0.876,
     "recall": 0.775,
-    "f1": 0.826,
+    "f1": 0.822,
     "tp": 169,
-    "fp": 22,
+    "fp": 24,
     "fn": 49,
-    "tn": 468
+    "tn": 466
    }
   }
  },
  "latency_ms": {
-  "full_median": 24.37,
-  "full_p95": 147.55,
-  "geometry_only_median": 0.271,
+  "full_median": 19.17,
+  "full_p95": 24.34,
+  "geometry_only_median": 0.715,
   "threads": 1,
   "cpu": "x86_64",
   "frame": "640x360 gray"
