@@ -202,7 +202,14 @@ def build(cfg, work, out=None, tracknet_dir=None):
             # the verified side picks the server (the deeper player of that side); later hitters stay nearest-to-ball,
             # since a side filter on merged motion blobs can force a box wider than the crop (P79 4147.5, MD set)
             sides = [(sd.get(t) if sd.get(t) in ("near", "far") else None) if (i == 0 and srv) else None for i, t in enumerate(ct)]
-            gp = camera.plan_clip(boxes, pos, bx, ct, a, FPS, SW, SH, cam, S, fbm, need, big, punch, sides=sides, kinds=kinds)
+            def _clipped(plan_):                                     # v4.7: hitters + receivers clipped as rendered
+                x_ = np.clip(np.round(plan_["cx"] - plan_["cw"] / 2), 0, SW - plan_["cw"]).astype(int)
+                y_ = camera.vertical_follow(top, bot, plan_["ch"], FPS, SH, cam, punch_frames) if not np.isnan(top).all() else np.zeros(n, int)
+                q_ = camera.role_clip_qa(plan_["roles"], x_, y_, plan_["cw"], plan_["ch"], S, SW, FPS, a, cam, False)
+                return q_["contacts_hitter_clipped"] + q_["receptions_receiver_clipped"]
+            gp = camera.plan_clip_capped(boxes, pos, bx, ct, a, FPS, SW, SH, cam, S, roles_qa=_clipped, fallback=fbm,
+                                         need_v=need, big_shots=big, punch_in=punch, sides=sides, kinds=kinds,
+                                         bounces=[e.t for e in events if e.type == "bounce" and a <= e.t <= b])
             hfrac, cw, ch, cx = gp["h"], gp["cw"], gp["ch"], gp["cx"]
             pp["fast"] = gp["fast"]
         else:                                                        # no verified contact: 303246d follower
@@ -212,7 +219,10 @@ def build(cfg, work, out=None, tracknet_dir=None):
             cx = np.clip(camera.follow_pan(np.clip(pp["planned"], cw / 2, SW - cw / 2), cw, cw_def, FPS, pp["fast"], punch_frames, cam),
                          cw / 2, SW - cw / 2)                  # float centre path
         x = np.clip(np.round(cx - cw / 2), 0, SW - cw).astype(int)
-        y = camera.vertical_follow(top, bot, ch, FPS, SH, cam, punch_frames)
+        if gp is not None and gp.get("planner") == "locked_wide":
+            y = np.zeros(n, int)                                       # the whole source frame
+        else:
+            y = camera.vertical_follow(top, bot, ch, FPS, SH, cam, punch_frames)
         mode = m.get("mode", "auto")
         wide, wide_why = (mode == "wide"), "forced by config"
         if mode == "auto": wide, wide_why = camera.wide_trigger(sp, m.get("hits", []), FPS, SH, cam)
@@ -231,6 +241,8 @@ def build(cfg, work, out=None, tracknet_dir=None):
         stats["ball_in_crop"] += int(inn.sum())
         cxs = x + cw / 2                                       # crop centre actually rendered (whole pixels): debug only
         jk, jk_r = ball.jerk_p95(cx, SW), ball.jerk_p95(cxs, SW)   # metric = float path before rounding
+        if gp is not None and gp.get("cut_frames"):                # v4.9: per continuous shot (a hard cut is not a pan)
+            jk, jk_r = camera.jerk_p95_cuts(cx, SW, gp["cut_frames"]), camera.jerk_p95_cuts(cxs, SW, gp["cut_frames"])
         if jk: jerk_samples.append(np.abs(np.diff(cx, 3)))
         if jk_r: jerk_samples_r.append(np.abs(np.diff(cxs.astype(float), 3)))
         clipped = (y > top + 1) | (y + ch < bot - 1) if not np.isnan(top).all() else np.zeros(n, bool)
@@ -249,13 +261,19 @@ def build(cfg, work, out=None, tracknet_dir=None):
                            pan_fast_frames=int(pp["fast"].sum()), exit_predicted_frames=pp["exit_frames"],
                            vertical="player box" if not np.isnan(top).all() else "center_y fallback (no player boxes)",
                            players_clipped_frames=int(clipped.sum()) if not np.isnan(top).all() else None,
-                           planner="gate_plan" if gp is not None else "follow_pan", reject=reject, player_boxes=box_src)
+                           planner=(gp.get("planner", "gate_plan") if gp is not None else "follow_pan"), reject=reject, player_boxes=box_src,
+                           plan_s=(gp.get("plan_s") if gp is not None else None), plan_fallback=(gp.get("fallback") if gp is not None else None))
         if gp is not None:
             rq = camera.role_clip_qa(gp["roles"], x, y, cw, ch, S, SW, FPS, a, cam, wide)
             stats[name].update(roles_qa=rq, caps=dict(v_over_cap=round(gp["caps"][0], 3), a_over_cap=round(gp["caps"][1], 3),
                                                       quick_reversals=len(gp["caps"][2])), infeasible=gp["infeasible"])
             for key in ("contacts_hitter_clipped", "contacts", "receptions_receiver_clipped", "receptions"):
                 stats[key] = stats.get(key, 0) + rq[key]
+            shots_ = gp.get("shots")
+            if shots_ is None: shots_ = camera.shot_context(gp["roles"], bxi, n, FPS, a, [e.t for e in events if e.type == "bounce" and a <= e.t <= b], cam, pos, S)
+            lq = camera.landing_qa(shots_, x, cw, S, SW, FPS, a, wide or gp.get("planner") == "locked_wide")
+            stats[name].update(landing=lq, long_shot_mode=gp.get("long_shot_mode"), cuts=gp.get("cuts", []),
+                               long_shots=gp.get("long_shots"))
             pq = camera.preserve_qa(gp, x, y, cw, ch, S, FPS, a, wide, cam)    # v4.6 pre-serve framing + source edge
             stats[name].update(preserve=pq, source_edge=gp["source_edge"])
             if gp.get("serve_i") is not None:                          # ball in crop before / from the serve

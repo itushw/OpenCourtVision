@@ -29,7 +29,9 @@ class PlanError(ValueError):
 
 
 def clip_score(p):
-    """Audio + structure + user score of one point (no tracking terms)."""
+    """Audio + structure + user score of one point (no tracking terms). A caller-ranked point (Highlights only:
+    app/highlights.rank, audio + rules) carries its own rank_score, used as is."""
+    if p.get("rank_score") is not None: return round(float(p["rank_score"]) + (4.0 if p.get("favorite") else 0.0), 3)
     dur = p["last_hit"] - p["first_hit"]
     return round(p["hits"] + 0.5 * dur + 0.3 * max(0.0, p.get("react", 0.0)) + (4.0 if p.get("favorite") else 0.0), 3)
 
@@ -84,7 +86,20 @@ def _verified_final(final, replay_final):
     return bool(final) and final == replay_final
 
 
-def plan_reel(points, preset, aspect="9:16", match=None, max_points=8, max_s=80.0, music=False):
+SCORE_MIN_CONF = 0.90   # v4.9 (Antony): with the score on, a point's score bug shows only when confirmed or >= this
+
+
+def score_shown(p, min_conf=SCORE_MIN_CONF):
+    """A point's score may be shown: there is a score state and it is confirmed (verified / user anchor) or the
+    engine's confidence for it is >= min_conf. Never guessed."""
+    if p.get("state") is None: return False
+    if p.get("state_verified"): return True
+    c = p.get("state_conf")
+    return c is not None and float(c) >= min_conf
+
+
+def plan_reel(points, preset, aspect="9:16", match=None, max_points=8, max_s=80.0, music=False, keep_pct=60,
+              show_score=True, score_min_conf=SCORE_MIN_CONF):
     """points: session points (dicts: id, A, B, first_hit, last_hit, hits, react, favorite, winner, winner_verified,
     state (ScoreState before the point or None), state_verified, sources). match: dict(sport, format (ScoringFormat),
     teams (user first), date, final (user-entered), final_replayed (rules engine), user_team)."""
@@ -95,10 +110,11 @@ def plan_reel(points, preset, aspect="9:16", match=None, max_points=8, max_s=80.
     provenance_check([{"sources": p.get("sources", ["audio"])} for p in pts])
     if not pts: raise PlanError("no points to plan")
     sc = {p["id"]: clip_score(p) for p in pts}
-    p60 = float(np.percentile(list(sc.values()), 60)) if len(pts) >= 5 else -1
+    # keep_pct: quality floor among the given points (Highlights only pre-selects its best clips and passes 0)
+    p60 = float(np.percentile(list(sc.values()), keep_pct)) if len(pts) >= 5 and keep_pct > 0 else -1e9
     keep = [p for p in pts if sc[p["id"]] >= p60]            # quality over quantity (spec §0.1)
     last = max(pts, key=lambda p: p["first_hit"])
-    show_result = match is not None and _verified_final(match.get("final"), match.get("final_replayed"))
+    show_result = show_score and match is not None and _verified_final(match.get("final"), match.get("final_replayed"))
     ranked = sorted(keep, key=lambda p: -sc[p["id"]])
     chosen = []
     if show_result: chosen.append(last)                      # the result card needs the final point, whole
@@ -138,8 +154,10 @@ def plan_reel(points, preset, aspect="9:16", match=None, max_points=8, max_s=80.
                 if sv and sv in allow and n_caps < capcfg.get("max_stakes_per_reel", 3):
                     ts = t_out + to_out(parts, p["last_hit"] + 1.0)
                     overlays.append(dict(kind="caption", text=sv, team=team, point=p["id"], start=ts, end=ts + cap_d)); n_caps += 1
+        if show_score and fmt is not None and score_shown(p, score_min_conf):   # v4.9 toggle; confirmed / >= 0.9 only
             upd = t_out + to_out(parts, p["last_hit"] + 1.0)     # ~t_dec + 0.5 s; never mid-rally
-            overlays.append(dict(kind="score_bug", point=p["id"], state=p["state"], winner=p.get("winner") if p.get("winner_verified") else None,
+            overlays.append(dict(kind="score_bug", point=p["id"], state=p["state"],
+                                 winner=p.get("winner") if p.get("winner_verified") else None,
                                  start=t_out, end=t_out + L, update_at=upd, persistent_in_clip=True))
         clips.append(c); t_out += L
     cuts = [c["out_start"] for c in clips[1:]]
