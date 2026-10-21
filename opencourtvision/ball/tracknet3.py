@@ -13,10 +13,11 @@ live-ball filter downstream can choose. Device: CUDA, else Apple MPS, else CPU (
 """
 import hashlib
 import os
-import urllib.request
 import zipfile
 
 import numpy as np
+
+from .. import privacy
 
 W, H = 512, 288
 SEQ_LEN = 8
@@ -46,12 +47,15 @@ def fetch_weights(dest=None, zip_path=None):
         return target
     if zip_path is None:
         zip_path = os.path.join(dest, "TrackNetV3_ckpts.zip")
-        try:
-            import gdown  # optional (MIT); handles Google Drive's large-file confirmation page
-            gdown.download(id=GDRIVE_ID, output=zip_path, quiet=True)
-        except ImportError:
-            url = f"https://drive.usercontent.google.com/download?id={GDRIVE_ID}&export=download&confirm=t"
-            urllib.request.urlretrieve(url, zip_path)
+        if privacy.beta_mode():
+            # Beta: never Google Drive. Our EU host (files are SHA-256 checked below) or the feature is disabled.
+            privacy.download(privacy.model_url("tracknetv3/TrackNetV3_ckpts.zip", ""), zip_path)
+        else:
+            try:
+                import gdown  # optional (MIT); handles Google Drive's large-file confirmation page
+                gdown.download(id=GDRIVE_ID, output=zip_path, quiet=True)
+            except ImportError:
+                privacy.download(f"https://drive.usercontent.google.com/download?id={GDRIVE_ID}&export=download&confirm=t", zip_path)
     with zipfile.ZipFile(zip_path) as z:
         for name in z.namelist():
             base = os.path.basename(name)
@@ -94,7 +98,8 @@ class TrackNetV3:
         self.torch = torch
         if threads: torch.set_num_threads(threads)
         self.device = pick_device(torch, device)
-        weights = weights or os.path.join(cache_dir(), "TrackNet_best.pt")
+        weights = weights or privacy.bundled("tracknetv3/TrackNet_best.pt") or os.path.join(cache_dir(), "TrackNet_best.pt")
+        privacy.require_local(weights, "TrackNetV3 ball tracker")
         if not os.path.exists(weights):
             raise FileNotFoundError(f"{weights} not found; run `ocv-fetch-weights tracknetv3` first")
         ck = torch.load(weights, map_location="cpu", weights_only=False)
