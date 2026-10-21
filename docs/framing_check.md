@@ -7,23 +7,80 @@ short instruction.
 Code: `opencourtvision/framing/` (`check.py` checker, `synth.py` failure synthesis). Tests: `tests/test_framing_check.py`.
 Bench: `benchmarks/framing_check_17oct.py` → `benchmarks/results/framing_check_17oct*.json` (aggregate numbers only).
 
-## v2: five app-facing checks, one plain fix (21 Oct)
+## v3: make do with imperfect framing (21 Oct, Antony: "sometimes the framing won't be perfect, just make do")
 
-The app shows five checks, each `ok` or `warn`, and **one** plain-language fix at a time (`opencourtvision/framing/status.py`):
+The app has to work with imperfect framing and not nag. Each of the five checks is at one of three levels
+(`opencourtvision/framing/status.py`):
+- **ok**: nothing to show.
+- **hint**: quiet and dismissable, and it never blocks recording. Once the user dismisses a check's hint, that hint
+  isn't shown again this session. The check still reports `level: "hint", dismissed: true`, so it can be logged.
+- **warn**: firm, and only used when scoring would really break.
 
-| check | warns when | example fix |
-|---|---|---|
-| `steady` | the court moved > 1% of the frame diagonal from the setup frame, or can't be re-found | "The phone moved. Put it back where it was, or tap Re-lock if the new spot is good." |
-| `baselines` | a corner of the near or far baseline is outside the picture | "Tilt the phone up, the far baseline is cut off." / "Turn the phone right, the near baseline is cut off." / "Move the phone back or switch to 0.5x, both baselines don't fit." |
-| `lines` | a sideline is cut off, or the lines are where the fit says but the picture barely shows them | "Turn the phone left, the left sideline is cut off." / "Can't see the court lines clearly. Wipe the lens or turn away from the glare." |
-| `level` | horizon roll > 4°, or the phone is too low for far-court calls | "Level the phone, it's tilted about 8°." / "Raise the phone, it's too low to see the far court well." |
-| `players` | nobody seen on one half over the live window | "Can't see the far players. Make sure the far side of the court is in the picture." |
+Nothing refuses to record or analyse: `blocks_recording` is always false.
 
-The fix shown is the first warning in that order: a moved phone makes everything else stale, a cut baseline usually
-also cuts a sideline, and players are the last thing worth nagging about. Missing players are not reported when the
-picture is soft or the phone moved (one cause, one fix).
+| check | firm `warn` only when | `hint` (at most) when | example text |
+|---|---|---|---|
+| `steady` | the phone moved **while recording** (> 1% of the frame diagonal, or the court can't be re-found) | the phone moved after setup but before recording (the session normally just follows the court then) | warn: "The phone moved. Put it back where it was, or tap Re-lock if the new spot is good." |
+| `baselines` | **both** baselines missing (each under half in the picture) | a corner or baseline partly cut off (the 17 Oct near-right corner) | hint: "Turn the phone right if you can; the near baseline is partly cut off." / warn: "Move the phone back or switch to 0.5x: neither baseline is in the picture, so points can't be scored." |
+| `lines` | never | lines hard to see (smudge, glare, fog). A cut sideline always comes with a cut corner, which is already the baselines hint | "The court lines are hard to see. Wiping the lens or avoiding glare will help." |
+| `level` | never | tilt (any amount) or a low phone | "The phone is tilted about 8°. Level it if you can." / "A higher spot would help with far-court calls." |
+| `players` | **one** whole team out of frame for `TEAM_WARN_CHECKS` checks in a row (20, about 20 s at 1 Hz) while the other team is seen | a team unseen across the live window (5 s) | hint: "Can't see the far players right now. Fine between points; …" / warn: "The far players have been out of the picture for a while, so points can't be scored. …" |
 
-New in v2:
+Rules for what's shown:
+- Both teams missing counts as a break, changeover or warm-up, so there's no message.
+- Missing players aren't reported while the picture is soft or the phone moved (one cause, one message).
+- One message is shown at a time: any warn first, then the first hint that hasn't been dismissed, in the table's order.
+- `fix_check` names the check, so the UI can dismiss exactly that hint.
+
+**Engine quality signal (`opencourtvision/framing/quality.py`).** Every check records numbers only:
+- court visible fraction
+- per-half visibility
+- baseline in-frame fractions
+- line support, roll and elevation
+- moved, blurred and tracked flags
+
+`FramingSession.quality()` returns `vamos.framing_quality.v1` with timestamped samples and a summary. The app saves it
+with the video and passes it to `app.analyze(..., framing=...)` (CLI: `--framing`). The engine stores
+`doc["framing_quality"]` and gives every point `point["framing"]`:
+
+| field | how later stages use it |
+|---|---|
+| `court_visible`, `vis_near`, `vis_far` | `vis_near`/`vis_far` feed `robust.framing.point_evidence`: a side under 50% visible gives no vision evidence, and a partly visible side counts less |
+| `reliable` | the share of samples that were neither moved nor blurred |
+| `vision_mode` | full / partial / audio from `robust.framing.vision_mode` |
+| `uncertainty_scale` | 1.0 for a full, steady court, growing to 4 as visible × reliable drops; later stages widen their spread by it |
+
+A badly framed point is still analysed. It is just scored with less confidence, and it's never dropped.
+`attach_to_points` also pulls each point's winner, bounce and player-ID confidence toward 0.5 by its
+`uncertainty_scale` (`0.5 + (c - 0.5) / scale`), leaving user-confirmed calls alone, so weakly framed points rise in the
+fix-screen queue instead of being refused.
+
+### v3 results on 17 Oct (`benchmarks/framing_check_eval.py`, RF-DETR Nano on the checked pixels; aggregates only)
+
+**Whole-match replay** (195 checks over 72 min, one session set up on the first frame; the user dismisses each hint the
+first time and taps Re-lock on each firm "phone moved"):
+- Setup: **1 hint** ("Turn the phone right if you can; the near baseline is partly cut off."), dismissed.
+- Recording: **4 firm warnings, all `steady`**, and **0 further hints**. The four are the real move at point 47
+  (~2318 s, the known 47–53 drift), the re-mounts at the start of view 1 (point 56) and view 3 (point 124), and the
+  view 1 creep (point 64). No firm warning for baselines, lines, level or players.
+- If hints were never dismissed, 191 of 195 checks would carry one (nearly all the near-right corner): that is what
+  dismissal is for.
+
+**Known drift, points 47–53: 12/12 caught, all as firm warnings.**
+
+| check | flagged (hint or warn) P / R | firm warn P / R | false firm on real unedited frames |
+|---|---|---|---|
+| steady | 1.000 / 0.975 | 1.000 / 0.973 | 0 of 294 frames (any check) |
+| baselines | 1.000 / 0.994 | 1.000 / 1.000 (both-baselines-missing zoom, 98/98) | |
+| lines | 1.000 / 1.000 | never firm | |
+| level | 1.000 / 0.760 | never firm | |
+| players | 0.982 / 0.789 | 1.000 / 0.357 (sustained erase: far 24/42, near 6/36) | |
+
+Weak spots: the sustained "team out of frame" warning is slow and misses most near-team cases. On 17 Oct the near
+half is partly out of frame (cut corner), so an erased near team is often reported as the baselines hint instead.
+`level` still misses squash warps mid-recording (reported as `steady`). Check latency: median 19 ms, p95 24 ms.
+
+Also in v2 (still current):
 - **Line evidence** (`line_report`): every court line is sampled under the current fit. Each line reports its share
   inside the frame and its share on visible paint (white top-hat ridge, the same filter as the per-point court refit in
   `tools/ball_track_v2/court_refit.py`). `lines_unclear` fires when under 35% of in-frame samples sit on paint
@@ -38,10 +95,16 @@ New in v2:
   and saw nobody".
 - **`far_roi(H)`**: a crop rect around the far half for a second detector pass. Far players are about 20 px tall at
   640×360.
-- **Engine call** `opencourtvision/framing/api.py`: `FramingSession().setup(frame, court_corners=[4 taps])`, then
-  `check(frame, person_boxes)` at ~1 Hz, and `relock(frame)`. It returns JSON with schema `vamos.framing.v1` and the
-  fields `status`, `fix`, `checks`, `counts`, `drift_px` and `ms`. Live defaults for 1 Hz: a 5 s team window, and a
-  warning must hold for 2 checks. When #28 lands, it can re-export this as `api.framing_session`.
+- **Engine call** `opencourtvision/framing/api.py` (v3, schema `vamos.framing.v2`):
+  - Setup: `FramingSession().setup(frame, court_corners=[4 taps])`, then `check(frame, person_boxes)` at about 1 Hz.
+    Before recording, the session re-locks itself when the phone is adjusted. If the court can't be re-found, it hints
+    to tap the corners again.
+  - Recording: `start_recording()`, then `check(frame, boxes, t=seconds)`. Use `dismiss(fix_check)` for a hint the
+    user dismissed and `relock(frame)` after a firm "phone moved". `quality()` returns the engine signal.
+  - Fields returned: `status` (ok/hint/warn), `fix`, `fix_check`, `blocks_recording` (always false), `checks`,
+    `counts`, `drift_px`, `quality` and `ms`.
+  - Live defaults for 1 Hz: a 5 s team window, and a message has to hold for 2 checks.
+  - When #28 lands, it can re-export this as `api.framing_session`.
 - **Debug overlay** `opencourtvision/framing/overlay.py`: court lines, person boxes, the fix banner and check chips. For
   docs and benches only.
 - Privacy: only boxes are used, with no faces, pose or identity features. The session keeps the setup frame and fit in
@@ -184,43 +247,44 @@ next to 4K/60 recording on iPhone 12 and newer. Older phones can check at 1 Hz.
 ### SwiftUI overlay sketch (UNCOMPILED: never built or run, for shape only)
 
 ```swift
-// UNCOMPILED SKETCH. FramingModel calls the engine at ~1 Hz on the capture queue and publishes vamos.framing.v1.
-struct FramingCheck: Decodable { let status: String; let fix: String? }
+// UNCOMPILED SKETCH. FramingModel calls the engine at ~1 Hz on the capture queue and publishes vamos.framing.v2.
+struct FramingCheck: Decodable { let level: String; let fix: String?; let dismissed: Bool }
 struct FramingResult: Decodable {
-    let status: String                       // "ok" | "warn"
-    let fix: String?                         // the one plain-language fix to show now
+    let status: String                       // "ok" | "hint" | "warn"
+    let fix: String?                         // the one message to show now
+    let fix_check: String?                   // which check it belongs to (dismiss target)
     let checks: [String: FramingCheck]       // steady, baselines, lines, level, players
 }
 
 struct FramingOverlay: View {
-    @ObservedObject var model: FramingModel  // .result: FramingResult?, .courtPath: Path (from the tracked fit), .isRecording
-    private let order = ["steady", "baselines", "lines", "level", "players"]
+    @ObservedObject var model: FramingModel  // .result, .courtPath, .isRecording, .dismiss(check:), .relock()
     var body: some View {
         ZStack(alignment: .top) {
-            model.courtPath.stroke(model.result?.status == "ok" ? Color.green : Color.red, lineWidth: 3)
-            if let fix = model.result?.fix {
-                Text(fix).font(.headline).padding(10)
-                    .background(.ultraThinMaterial, in: Capsule()).padding(.top, 12)
-            } else if !model.isRecording {
-                Label("Looks good. Ready to record.", systemImage: "checkmark.circle.fill").padding(.top, 12)
-            }
-            HStack(spacing: 6) {
-                ForEach(order, id: \.self) { name in
-                    let ok = model.result?.checks[name]?.status != "warn"
-                    Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(ok ? .green : .orange)
+            model.courtPath.stroke(model.result?.status == "warn" ? Color.red : Color.green.opacity(0.7), lineWidth: 2)
+            if let r = model.result, let fix = r.fix {
+                if r.status == "warn" {                       // firm: banner + action, stays until fixed
+                    VStack(spacing: 6) {
+                        Text(fix).font(.headline)
+                        if r.fix_check == "steady" { Button("Re-lock") { model.relock() } }
+                    }
+                    .padding(12).background(.red.opacity(0.85), in: RoundedRectangle(cornerRadius: 12)).padding(.top, 12)
+                } else {                                      // hint: small, quiet, one tap to dismiss for this session
+                    HStack {
+                        Image(systemName: "lightbulb")
+                        Text(fix).font(.footnote)
+                        Button { model.dismiss(check: r.fix_check) } label: { Image(systemName: "xmark") }
+                    }
+                    .padding(8).background(.ultraThinMaterial, in: Capsule()).padding(.top, 12)
                 }
             }
-            .frame(maxHeight: .infinity, alignment: .bottom).padding(.bottom, 16)
         }
-        .onChange(of: model.result?.checks["steady"]?.status) { s in
-            if s == "warn" && model.isRecording { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
+        .onChange(of: model.result?.checks["steady"]?.level) { lv in
+            if lv == "warn" && model.isRecording { UINotificationFeedbackGenerator().notificationOccurred(.warning) }
         }
     }
 }
-// Setup: tap 4 corners -> session.setup. Record stays enabled ("Record anyway"), with the fix shown.
-// Recording: steady=warn -> haptic + banner with a "Re-lock" button -> session.relock; the time is logged so the engine
-// refits from there (no point dropped).
+// The record button is never disabled by framing. After recording, session.quality() is saved next to the video and
+// passed to the engine (analyze --framing), which widens its uncertainty instead of refusing.
 ```
 
 ## Licences

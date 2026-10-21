@@ -40,6 +40,9 @@ CHECK = dict(
     LINES_MIN=0.35,         # lines_unclear when under this share of in-frame line samples sit on a visible white line
                             # (17 Oct clean frames with the tracked fit: ~0.8; see docs/framing_check.md)
     TOPHAT_K=7, TOPHAT_T=14,  # line ridge filter at 640 px wide (kernel scales with width)
+    BASELINE_MISSING=0.5,   # a baseline is "missing" when under half of it is in the picture (both missing -> firm warn)
+    TEAM_WARN_CHECKS=20,    # live: a team missing in >= TEAM_WARN_SHARE of the last 20 checks (~20 s at 1 Hz) -> firm warn;
+    TEAM_WARN_SHARE=0.8,    # a stray detection (ball kid, ghost box) doesn't reset it. Less than that -> hint at most
     SHARP_MIN=0.5,          # the picture lost > half its detail vs setup -> blur / smudge (lines_unclear), never "moved"
 )
 VERDICTS = ("camera_moved", "court_cut_off", "lines_unclear", "too_low_or_tilted", "far_team_missing", "near_team_missing", "ok")
@@ -246,12 +249,15 @@ class Verdict:
     shown: list = field(default_factory=list)     # live: debounced warnings to actually display
     checks: dict = field(default_factory=dict)    # the five app-facing checks: {name: {"status": "ok"|"warn", "fix": str|None}}
     fix: str = None                               # the one plain-language fix to show now (None when all ok)
+    level: str = "ok"                             # overall: "ok" | "hint" (quiet, dismissable) | "warn" (firm); never blocks recording
+    fix_check: str = None                         # which check the fix belongs to (so the UI can dismiss that hint)
+    quality: dict = field(default_factory=dict)   # framing quality signal for the engine (framing/quality.py)
     H: object = None                              # court fit used for this check (court m -> check-frame px), for drawing
 
     def to_dict(self):
         return dict(verdict=self.verdict, warnings=list(self.warnings), hint=self.hint, cut=self.cut, counts=self.counts,
                     drift_px=self.drift_px, drift_frac=self.drift_frac, info=self.info, shown=list(self.shown),
-                    checks=self.checks, fix=self.fix)
+                    checks=self.checks, fix=self.fix, level=self.level, fix_check=self.fix_check, quality=self.quality)
 
 
 class FramingChecker:
@@ -263,10 +269,16 @@ class FramingChecker:
         self.p = {**CHECK, **(p or {})}
         self.H_lock = None; self.ref = None
         self.hist = deque(maxlen=self.p["WINDOW"]); self.streak = {}
+        self.dismissed = set()                       # checks whose hints the user dismissed (kept across re-locks)
+        self.team_hist = deque(maxlen=self.p["TEAM_WARN_CHECKS"])
+
+    def dismiss(self, check):
+        """The user dismissed this check's hint: don't show its hints again this session (firm warnings still show)."""
+        self.dismissed.add(check)
 
     def lock(self, ref_gray, H):
         self.H_lock = normalise_H(H); self.ref = None if ref_gray is None else _to_bgr(ref_gray)
-        self._ref_feat = None; self.hist.clear(); self.streak = {}
+        self._ref_feat = None; self.hist.clear(); self.streak = {}; self.team_hist.clear()
         self._ref_sharp = None if ref_gray is None else _sharpness(ref_gray)
         return self
 
@@ -281,6 +293,12 @@ class FramingChecker:
             return transfer_homography(self.ref, img, self.H_lock, mask=mask, min_inliers=self.p["MIN_INLIERS"])
         return self._orb_homography(img, mask)
 
+    def _ref_weak(self):
+        """True when the setup frame has too few features (< 2 x MIN_INLIERS) for 'no match' to mean 'moved'."""
+        if self.p["MOTION"] == "similarity" or self.ref is None: return False
+        if getattr(self, "_ref_feat", None) is None: self._orb_homography(self.ref, None)
+        return len(self._ref_feat[0]) < 2 * self.p["MIN_INLIERS"]
+
     def _orb_homography(self, img, mask):
         import cv2
         if getattr(self, "_ref_feat", None) is None:
@@ -290,6 +308,9 @@ class FramingChecker:
         k1, d1 = self._ref_feat
         g2 = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         k2, d2 = self._orb.detectAndCompute(g2, mask)
+        if mask is not None:                                # players cover so much that too little setup texture is left
+            vis = sum(1 for k in k1 if mask[min(int(k.pt[1]), mask.shape[0] - 1), min(int(k.pt[0]), mask.shape[1] - 1)])
+            if vis < 2 * self.p["MIN_INLIERS"]: return None, dict(inliers=0, untrackable=True)
         if d1 is None or d2 is None or len(k1) < 10 or len(k2) < 10: return None, dict(inliers=0)
         m = cv2.BFMatcher(cv2.NORM_HAMMING).knnMatch(d1, d2, k=2)
         good = [a for a, *b in m if b and a.distance < 0.75 * b[0].distance]
@@ -300,7 +321,7 @@ class FramingChecker:
         if G is None or n < self.p["MIN_INLIERS"]: return None, dict(inliers=n, matches=len(good))
         return G @ self.H_lock, dict(inliers=n, matches=len(good))
 
-    def check(self, gray, boxes=None, live=True, track=True):
+    def check(self, gray, boxes=None, live=True, track=True, recording=False):
         p = self.p; diag = float(np.hypot(*self.size))
         H = self.H_lock; d = None; moved = False; tinfo = {}; blurred = False
         if track and self.ref is not None:
@@ -309,7 +330,9 @@ class FramingChecker:
             tinfo = {**tinfo, "sharpness_ratio": round(sharp, 3)}
             if sharp < p["SHARP_MIN"]:
                 blurred = True                                  # the picture went soft: feature matches are not trustworthy;
-            elif Hn is None:                                    # say so, don't call it a move
+            elif Hn is None and (tinfo.get("untrackable") or self._ref_weak()):   # can't tell; don't call it a move
+                tinfo = {**tinfo, "untrackable": True}          # setup frame has too little texture to track: can't tell, don't nag
+            elif Hn is None:
                 moved = True; d = float("inf")                  # the court is not where it was: treat as moved
             else:
                 d = drift_px(self.H_lock, Hn, self.size); moved = d > p["DRIFT_FRAC"] * diag; H = normalise_H(Hn)
@@ -338,10 +361,17 @@ class FramingChecker:
         for v in VERDICTS[:-1]:
             self.streak[v] = self.streak.get(v, 0) + 1 if v in warns else 0
         shown = [v for v in warns if self.streak.get(v, 0) >= p["DEBOUNCE"]] if live else list(warns)
+        if live and boxes is not None:
+            self.team_hist.append(dict(far="far_team_missing" in warns, near="near_team_missing" in warns))
+        full = live and len(self.team_hist) == self.team_hist.maxlen
+        sustained = {s: full and float(np.mean([h[s] for h in self.team_hist])) >= p["TEAM_WARN_SHARE"] for s in ("far", "near")}
         info.update(transfer=tinfo)
         v = Verdict(verdict=warns[0] if warns else "ok", warnings=warns, hint=_hint(warns, cut, info, counts, self.pps),
                     cut=cut, counts=counts, drift_px=None if d is None else round(d, 2),
                     drift_frac=None if d is None else (round(d / diag, 5) if np.isfinite(d) else None), info=info, shown=shown, H=H)
+        from .quality import frame_quality
         from .status import summarise
-        v.checks, v.fix = summarise(v, live=live, p=p)
+        v.quality = frame_quality(H, self.size, info, moved=moved, blurred=blurred, tracked=bool(track and self.ref is not None and not tinfo.get("untrackable")))
+        v.checks, v.fix, v.level, v.fix_check = summarise(v, live=live, p=p, recording=recording, sustained=sustained,
+                                                          dismissed=self.dismissed)
         return v

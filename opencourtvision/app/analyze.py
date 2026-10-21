@@ -25,8 +25,11 @@ class Args:
         self.region = kw.get("region"); self.motion = kw.get("motion")
 
 
-def analyze(video, work, final=None, mode="match", teams=None, sport="tennis", labels=None, region=None):
-    """Run the pipeline, write a session.json, seed the fix-screen queue. No sign-in required."""
+def analyze(video, work, final=None, mode="match", teams=None, sport="tennis", labels=None, region=None, framing=None):
+    """Run the pipeline, write a session.json, seed the fix-screen queue. No sign-in required.
+    framing: the record screen's vamos.framing_quality.v1 (dict or path). Never a reason to refuse: it is stored as
+    doc["framing_quality"] and each point gets point["framing"] (court visible, per-side visibility, vision mode,
+    uncertainty scale) so later stages widen their uncertainty on imperfect framing."""
     os.makedirs(work, exist_ok=True)
     q = quality.analyse(video)
     doc = sess.new_session(work, video, mode=mode, final=final, teams=teams, sport=sport)
@@ -53,6 +56,11 @@ def analyze(video, work, final=None, mode="match", teams=None, sport="tennis", l
                                              "cut_total_s", "stage_times_s", "mode_suggestion") if k in rep}
     if not doc.get("points"):
         doc["points"] = points_from_segments(work, doc)
+    if framing:
+        from ..framing.quality import attach_to_points, summarise_samples
+        fq = json.load(open(framing)) if isinstance(framing, str) else framing
+        doc["framing_quality"] = dict(schema=fq.get("schema"), summary=summarise_samples(fq.get("samples", [])))
+        attach_to_points(doc["points"], fq)
     review.build_queue(doc, n=12)
     sess.save(doc)
     return doc

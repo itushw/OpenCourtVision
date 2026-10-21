@@ -30,3 +30,25 @@ def test_analyze_stdout_is_pure_json(tmp_path, monkeypatch, capsys):
     assert cli.main(["analyze", str(video), "--work", str(tmp_path / "w")]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["n_points"] == 1 and out["mode"] == "rallies" and out["sign_in_required"] is False
+
+
+def test_analyze_takes_framing_quality_and_never_refuses(tmp_path, monkeypatch, capsys):
+    def fake_pipeline(args):
+        (tmp_path / "w" / "rally_list.json").write_text(json.dumps(dict(rallies=[dict(idx=1, start_s=1, end_s=9, hits=5),
+                                                                                  dict(idx=2, start_s=40, end_s=52, hits=7)])))
+        return dict(mode="rallies")
+
+    monkeypatch.setattr(an, "pipeline_run", fake_pipeline)
+    monkeypatch.setattr(an.quality, "analyse", lambda v: dict(ok=True, hints=[], struggle_tags=[], metrics={}))
+    s = lambda t, cv, vf: dict(t=t, court_visible=cv, vis_near=1.0, vis_far=vf, moved=False, blurred=False)
+    fq = tmp_path / "framing.json"
+    fq.write_text(json.dumps(dict(schema="vamos.framing_quality.v1", samples=[s(2, 0.9, 1.0), s(41, 0.3, 0.2), s(50, 0.3, 0.2)])))
+    video = tmp_path / "v.mp4"; video.write_bytes(b"")
+    assert cli.main(["analyze", str(video), "--work", str(tmp_path / "w"), "--framing", str(fq)]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["n_points"] == 2                                   # a badly framed point is still analysed
+    doc = json.load(open(tmp_path / "w" / "session.json"))
+    p1, p2 = doc["points"]
+    assert p1["framing"]["vision_mode"] == "full" and p2["framing"]["vision_mode"] == "audio"
+    assert p2["framing"]["uncertainty_scale"] > p1["framing"]["uncertainty_scale"]
+    assert doc["framing_quality"]["schema"] == "vamos.framing_quality.v1"

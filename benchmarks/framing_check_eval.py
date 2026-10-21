@@ -31,7 +31,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from opencourtvision.framing import CHECK, FramingChecker, drift_px, geometry_warnings, normalise_H  # noqa: E402
-from opencourtvision.framing.check import NET_Y, _proj, far_roi  # noqa: E402
+from opencourtvision.framing.check import NET_Y, _proj, far_roi, line_report  # noqa: E402
 from opencourtvision.framing.status import CHECKS  # noqa: E402
 from opencourtvision.framing.synth import warp_matrix  # noqa: E402
 
@@ -161,8 +161,13 @@ def truth(H_lock, H_true, team_missing=(), unclear=None, steady_override=None):
     d = drift_px(H_lock, H_true, SIZE) if steady_override is None else steady_override
     steady = None if 0.5 * THR < d < 2.0 * THR else d >= 2.0 * THR
     out = bool(cut["corners"])
-    return dict(steady=steady, baselines=out, lines=out or bool(unclear), unclear=unclear,
-                level="too_low_or_tilted" in g, players=bool(team_missing)), d
+    lr = line_report(H_true, SIZE)["lines"]
+    both_missing = all(lr[k]["in_frame"] < CHECK["BASELINE_MISSING"] for k in ("near_baseline", "far_baseline"))
+    # firm truth: only what breaks scoring. Single frames can't show a *sustained* missing team: players firm unscored.
+    firm = dict(steady=steady, baselines=both_missing, lines=False, level=False, players=None if team_missing else False)
+    # v3: a cut corner/sideline is the baselines check's hint; "lines" only flags lines that are hard to see
+    return dict(steady=steady, baselines=out, lines=bool(unclear), unclear=unclear,
+                level="too_low_or_tilted" in g, players=bool(team_missing), firm=firm), d
 
 
 class Score:
@@ -186,6 +191,49 @@ class Score:
         return {c: self.prf(d) for c, d in self.c.get(key, {}).items()}
 
 
+REPLAY_P = dict(WINDOW=3, DEBOUNCE=2, TEAM_WARN_CHECKS=4)
+
+
+def replay(fr, det):
+    """What a user would have seen over the whole 17 Oct match. Every frame in time order through one recording
+    session (set up on the first frame with its tapped court fit). The user dismisses each hint the first time it is
+    shown, and taps Re-lock on each firm "phone moved" (re-taps the corners when the court can't be re-found).
+    Sampling is the per-point frames (~2 per point, tens of seconds apart), so live params are in checks, not seconds:
+    a message needs 2 checks in a row, and a team must be missing for 4 checks (~2 points) to be firm."""
+    def new_fc(f):
+        return FramingChecker(SIZE, p=REPLAY_P).lock(gray(f["bgr"]), f["H"])
+    f0 = fr[0]; fc = new_fc(f0)
+    setup = []
+    for _ in range(len(CHECKS)):                          # setup screen: one fix at a time, each dismissed
+        v = fc.check(gray(f0["bgr"]), det(f0["bgr"], f0["H"]), live=False, track=False)
+        if not v.fix_check: break
+        setup.append(dict(check=v.fix_check, level=v.level, fix=v.fix))
+        if v.level == "hint": fc.dismiss(v.fix_check)
+        else: break
+    firm, hints, hint_checks_undismissed = [], [], 0
+    prev = {k: "ok" for k in CHECKS}
+    for f in fr[1:]:
+        v = fc.check(gray(f["bgr"]), det(f["bgr"], fc.H_lock), live=True, recording=True)
+        hint_checks_undismissed += sum(1 for k in CHECKS if v.checks[k]["level"] == "hint")
+        for k in CHECKS:
+            lv = v.checks[k]["level"]
+            if lv == "warn" and prev[k] != "warn":
+                firm.append(dict(check=k, t=round(f["t"]), point=f["idx"], view=f["view"], fix=v.checks[k]["fix"]))
+            if lv == "hint" and not v.checks[k]["dismissed"] and prev[k] == "ok":
+                hints.append(dict(check=k, t=round(f["t"]), point=f["idx"], fix=v.checks[k]["fix"])); fc.dismiss(k)
+            prev[k] = lv
+        if v.checks["steady"]["level"] == "warn":         # the user taps Re-lock (or re-taps the corners)
+            Hn, _ = fc.estimate_H(gray(f["bgr"]))
+            dis = fc.dismissed
+            fc = FramingChecker(SIZE, p=REPLAY_P).lock(gray(f["bgr"]), Hn if Hn is not None else f["H"]); fc.dismissed = dis
+            prev["steady"] = "ok"
+    by = lambda xs: {k: sum(1 for x in xs if x["check"] == k) for k in CHECKS if any(x["check"] == k for x in xs)}
+    return dict(checks=len(fr) - 1, span_min=round((fr[-1]["t"] - fr[0]["t"]) / 60, 1), params=REPLAY_P,
+                setup_messages=setup, firm_warnings=len(firm), firm_by_check=by(firm), firm_detail=[{k: x[k] for k in ("check", "point", "view", "t")} for x in firm],
+                hints_shown=len(hints), hints_by_check=by(hints), hint_detail=[{k: x[k] for k in ("check", "point", "fix")} for x in hints],
+                hint_check_count_if_never_dismissed=hint_checks_undismissed)
+
+
 def main():
     import cv2
     ap = argparse.ArgumentParser()
@@ -204,11 +252,17 @@ def main():
     sc = Score(); lat = []; good_any = dict(real=[0, 0], fullframe=[0, 0]); n_cases = {}; ex = {}
     team_ok_det = []
 
+    real_firm = [0, 0]
+
     def run(case, fc, bgr, boxes, tr, live=False, tag=None):
-        t0 = time.perf_counter(); v = fc.check(gray(bgr), boxes, live=live); lat.append(1000 * (time.perf_counter() - t0))
+        t0 = time.perf_counter(); v = fc.check(gray(bgr), boxes, live=live, recording=True); lat.append(1000 * (time.perf_counter() - t0))
         n_cases[case] = n_cases.get(case, 0) + 1
-        warn = {k: v.checks[k]["status"] == "warn" for k in CHECKS}
-        for k in CHECKS: sc.add(case, k, tr[k], warn[k])
+        warn = {k: v.checks[k]["level"] != "ok" for k in CHECKS}          # flagged: hint or warn
+        for k in CHECKS:
+            sc.add(case, k, tr[k], warn[k])
+            sc.add(case, f"firm_{k}", tr["firm"][k], v.checks[k]["level"] == "warn")
+        if case in ("same_point", "view_drift"):
+            real_firm[1] += 1; real_firm[0] += any(v.checks[k]["level"] == "warn" and tr["firm"][k] is False for k in CHECKS)
         sc.add(case, "lines_unclear", tr.get("unclear"), "lines_unclear" in (v.shown if live else v.warnings))
         if tag and tag not in ex and v.fix: ex[tag] = (bgr.copy(), v, boxes)
         return v, warn
@@ -244,6 +298,13 @@ def main():
         v, warn = run("fullframe", lock(img2, H2), img2, det(img2, H2), tr, tag="fullframe_ok" if all(tr[k] is False for k in CHECKS) else None)
         if all(tr[k] is False for k in CHECKS):
             good_any["fullframe"][0] += any(warn.values()); good_any["fullframe"][1] += 1
+        # both baselines missing: zoomed far in on mid-court (the one framing that stops scoring)
+        c, _ = _proj(f["H"], [(5.485, 0.0), (5.485, 23.77)]); cx, cy = c.mean(0)      # midway between the baselines
+        A = np.array([[3.0, 0, SIZE[0] / 2 - 3.0 * cx], [0, 3.0, SIZE[1] / 2 - 3.0 * cy], [0, 0, 1.0]])
+        img2 = cv2.warpPerspective(f["bgr"], A, SIZE, borderMode=cv2.BORDER_REPLICATE); H2 = normalise_H(A @ f["H"])
+        tr, _ = truth(H2, H2); tr["lines"] = None             # a 3x upscale really is soft: an unclear-lines hint is fair
+        tr["players"] = tr["firm"]["players"] = None                 # players are cut by the zoom itself; no truth for them
+        run("both_baselines_missing", lock(img2, H2), img2, det(img2, H2), tr, tag="both_baselines_missing")
         for kind, mag, unclear in (("blur", 1.0, False), ("blur", 4.0, True), ("haze", 0.6, False), ("haze", 0.2, True)):
             img2 = degrade(f["bgr"], kind, mag)
             tr, _ = truth(f["H"], f["H"], unclear=unclear)
@@ -264,22 +325,34 @@ def main():
             if 47 <= f["idx"] <= 53:
                 sc.add("drift_47_53", "steady", tr["steady"], warn["steady"])
             run("live", fl, f["bgr"], bb, tr, live=True)
+        # a whole team out of the picture for a sustained stretch: live checker over the view with that team erased
+        if v in bg:
+            for side in ("far", "near"):
+                fe = lock(r["bgr"], r["H"], dict(WINDOW=5, DEBOUNCE=2))
+                for i, f in enumerate([f for f in fr if f["view"] == v][:40]):
+                    img2 = erase(f, det(f["bgr"], r["H"]), side, bg, refs)
+                    tr, _ = truth(r["H"], f["H"], team_missing=(side,))
+                    tr["firm"]["players"] = None if i < CHECK["TEAM_WARN_CHECKS"] + 2 else True     # after ~20 checks
+                    run(f"live_erase_{side}", fe, img2, det(img2, r["H"]), tr, live=True)
 
-    res = dict(schema="vamos.bench.framing_check_eval.v1", data="17 Oct doubles, per-point refit frames (PRIVATE; numbers only)",
+    rp = replay(fr, det)
+    res = dict(schema="vamos.bench.framing_check_eval.v2", data="17 Oct doubles, per-point refit frames (PRIVATE; numbers only)",
                frames=len(fr), skipped_views=sorted(skip), views={str(v): sum(1 for f in fr if f["view"] == v) for v in refs}, size=list(SIZE), detector=a.det,
                drift_threshold_px=round(THR, 2), seed=a.seed, cases=n_cases, params={k: v for k, v in CHECK.items() if k != "ZONE_X"},
                detector_sees_both_teams=round(float(np.mean(team_ok_det)), 3) if team_ok_det else None,
                overall=sc.table("all"),
                by_case={k: sc.table(k) for k in sorted(sc.c) if k != "all"},
                false_alarm_any_check=dict(real_unedited=dict(frames=good_any["real"][1], with_false_warning=good_any["real"][0]),
-                                          fullframe_all_ok=dict(frames=good_any["fullframe"][1], with_any_warning=good_any["fullframe"][0])),
+                                          fullframe_all_ok=dict(frames=good_any["fullframe"][1], with_any_warning=good_any["fullframe"][0]),
+                                          real_unedited_firm=dict(frames=real_firm[1], with_false_firm_warning=real_firm[0])),
+               match_replay=rp,
                latency_ms=dict(check_median=round(statistics.median(lat), 2), check_p95=round(float(np.percentile(lat, 95)), 2),
                                detector_median=round(statistics.median(det.ms), 1) if det.ms else None,
                                detector_threads=int(os.environ.get("DET_THREADS", "4")), check_threads=1, cpu=os.uname().machine,
                                frame=f"{SIZE[0]}x{SIZE[1]}"))
-    s = json.dumps(res, indent=1)
-    if a.out: open(a.out, "w").write(s + "\n")
-    print(json.dumps(dict(overall=res["overall"], fa=res["false_alarm_any_check"], lat=res["latency_ms"], cases=n_cases,
+    pub = {**res, "match_replay": {k: v for k, v in rp.items() if not k.endswith("_detail")}}   # per-point detail: print only
+    if a.out: open(a.out, "w").write(json.dumps(pub, indent=1) + "\n")
+    print(json.dumps(dict(replay=rp, overall=res["overall"], fa=res["false_alarm_any_check"], lat=res["latency_ms"], cases=n_cases,
                           d4753=res["by_case"].get("drift_47_53"), det2=res["detector_sees_both_teams"]), indent=1))
     if a.examples:
         from opencourtvision.framing.overlay import draw
