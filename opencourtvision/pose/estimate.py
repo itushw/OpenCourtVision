@@ -2,16 +2,17 @@
 
 Backends (all optional, none shipped with weights):
 - ``mediapipe``: MediaPipe Pose Landmarker (Apache-2.0 code and model card). The .task model is downloaded at
-  runtime into $OCV_CACHE (default ~/.cache/opencourtvision); nothing is committed.
+  runtime into $OCV_CACHE (default ~/.cache/opencourtvision); nothing is committed. In beta mode (privacy.py) it must be
+  bundled or come from our EU host; Google is never contacted.
 - ``apple-vision``: macOS Vision VNDetectHumanBodyPoseRequest through pyobjc (system framework, no weights).
 - precomputed: any tool's output saved as a keypoints .npz (see save_keypoints) or COCO-17/MediaPipe-33 arrays.
 Ultralytics/YOLO-pose (AGPL) and keypoint-MoSeq (non-commercial) are deliberately not supported.
 """
 import os
-import urllib.request
 
 import numpy as np
 
+from .. import privacy
 from .skeleton import JOINTS, from_layout
 
 MEDIAPIPE_MODELS = {
@@ -67,10 +68,13 @@ class MediaPipeEstimator(PoseEstimator):
             import mediapipe as mp
         except ImportError as e:
             raise RuntimeError("pip install mediapipe (Apache-2.0) to use the mediapipe pose backend") from e
-        path = model_path or os.path.join(cache_dir(), f"pose_landmarker_{variant}.task")
+        name = f"pose_landmarker_{variant}.task"
+        path = model_path or privacy.bundled(f"mediapipe/{name}") or os.path.join(cache_dir(), name)
         if not os.path.exists(path):
-            print(f"downloading MediaPipe pose model ({variant}) -> {path}")
-            urllib.request.urlretrieve(MEDIAPIPE_MODELS[variant], path)
+            # Beta mode (privacy.py): never storage.googleapis.com; our EU host or the feature is disabled.
+            url = privacy.model_url(f"mediapipe/{name}", MEDIAPIPE_MODELS[variant])
+            print(f"downloading MediaPipe pose model ({variant}) from {privacy.host_of(url)} -> {path}")
+            privacy.download(url, path)
         opts = mp.tasks.vision.PoseLandmarkerOptions(base_options=mp.tasks.BaseOptions(model_asset_path=path),
                                                      running_mode=mp.tasks.vision.RunningMode.IMAGE, num_poses=num_poses)
         self._mp = mp; self._lm = mp.tasks.vision.PoseLandmarker.create_from_options(opts)

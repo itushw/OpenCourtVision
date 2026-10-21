@@ -11,6 +11,7 @@ Inside the full app the region is decided per session from the storefront plus a
 import os
 from dataclasses import dataclass, replace
 
+from .. import privacy
 from .provenance import ALLOWED_SOURCES
 
 
@@ -46,7 +47,9 @@ class Profile:
 # every build (highlights rank from audio + rules; filter types from score state, audio or user tags); multi-phone is held
 # in every full-app profile pending a PlayReplay EP 4323076 A1 check.
 US = Profile("US", "us", False, False, False, False, False, True, True)
-ROW = Profile("ROW", "full", True, False, False, False, True, False, True, motion_boundaries=True, score_pressure=True)
+# cloud_processing is False everywhere for the closed EU beta (Ops V2, 21 Oct 2026: Legal's position is on-device
+# processing). UK and ES inherit it from ROW. Turning it back on needs a Legal sign-off and a notice change.
+ROW = Profile("ROW", "full", True, False, False, False, False, False, True, motion_boundaries=True, score_pressure=True)
 UK = replace(ROW, name="UK", no_3d_trajectory=True)
 ES = replace(ROW, name="ES", auto_refereeing=False)          # compliant fallback, ready for wk 12; full once counsel clears
 RESTRICTED = replace(US, name="RESTRICTED", variant="full")   # full app in the US, or location unknown with US signals
@@ -70,6 +73,7 @@ def flags(region=None, **over):
     if built_variant() != "full":
         over.pop("scorer", None)
     if os.environ.get("OCV_VISION_RALLY_CUES") == "1": over.setdefault("vision_rally_cues", True)
+    if privacy.beta_mode(): over["cloud_processing"] = False   # Ops V2: no override can switch it on in a beta build
     return replace(p, **over)
 
 
