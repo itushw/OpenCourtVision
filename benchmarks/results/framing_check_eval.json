@@ -1,0 +1,1971 @@
+{
+ "schema": "vamos.bench.framing_check_eval.v2",
+ "data": "17 Oct doubles, per-point refit frames (PRIVATE; numbers only)",
+ "frames": 196,
+ "skipped_views": [
+  2
+ ],
+ "views": {
+  "0": 82,
+  "1": 86,
+  "3": 28
+ },
+ "size": [
+  640,
+  360
+ ],
+ "detector": "rfdetr",
+ "drift_threshold_px": 7.34,
+ "seed": 21,
+ "cases": {
+  "same_point": 98,
+  "synthetic_rotate": 21,
+  "fullframe": 98,
+  "both_baselines_missing": 98,
+  "blur_mild": 98,
+  "blur_bad": 98,
+  "haze_mild": 98,
+  "haze_bad": 98,
+  "erase_far": 98,
+  "erase_near": 98,
+  "synthetic_zoom": 15,
+  "synthetic_squash": 18,
+  "synthetic_zoom_out": 13,
+  "synthetic_shift": 16,
+  "synthetic_tilt": 15,
+  "view_drift": 196,
+  "live": 196,
+  "live_erase_far": 108,
+  "live_erase_near": 108
+ },
+ "params": {
+  "EDGE_FRAC": 0.005,
+  "DRIFT_FRAC": 0.01,
+  "ROLL_DEG": 4.0,
+  "ELEV_MIN_DEG": 3.5,
+  "ZONE_Y": [
+   -6.5,
+   30.27
+  ],
+  "BENCH": [
+   0.5,
+   3.0
+  ],
+  "WINDOW": 20,
+  "PRESENT_MIN": 0.3,
+  "DEBOUNCE": 3,
+  "TEAM_MIN": 1,
+  "HALF_VISIBLE_MIN": 0.5,
+  "MOTION": "homography",
+  "ORB_N": 1500,
+  "MIN_INLIERS": 25,
+  "LINE_IN_MIN": 0.98,
+  "LINES_MIN": 0.35,
+  "TOPHAT_K": 7,
+  "TOPHAT_T": 14,
+  "BASELINE_MISSING": 0.5,
+  "TEAM_WARN_CHECKS": 20,
+  "TEAM_WARN_SHARE": 0.8,
+  "SHARP_MIN": 0.5
+ },
+ "detector_sees_both_teams": 0.99,
+ "overall": {
+  "steady": {
+   "precision": 1.0,
+   "recall": 0.975,
+   "false_alarm_rate": 0.0,
+   "tp": 157,
+   "fp": 0,
+   "fn": 4,
+   "tn": 1229
+  },
+  "firm_steady": {
+   "precision": 1.0,
+   "recall": 0.973,
+   "false_alarm_rate": 0.0,
+   "tp": 145,
+   "fp": 0,
+   "fn": 4,
+   "tn": 1229
+  },
+  "baselines": {
+   "precision": 1.0,
+   "recall": 0.994,
+   "false_alarm_rate": 0.0,
+   "tp": 1477,
+   "fp": 0,
+   "fn": 9,
+   "tn": 102
+  },
+  "firm_baselines": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "false_alarm_rate": 0.0,
+   "tp": 98,
+   "fp": 0,
+   "fn": 0,
+   "tn": 1490
+  },
+  "lines": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "false_alarm_rate": 0.0,
+   "tp": 196,
+   "fp": 0,
+   "fn": 0,
+   "tn": 1294
+  },
+  "firm_lines": {
+   "precision": null,
+   "recall": null,
+   "false_alarm_rate": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "tn": 1588
+  },
+  "level": {
+   "precision": 1.0,
+   "recall": 0.76,
+   "false_alarm_rate": 0.0,
+   "tp": 19,
+   "fp": 0,
+   "fn": 6,
+   "tn": 1563
+  },
+  "firm_level": {
+   "precision": null,
+   "recall": null,
+   "false_alarm_rate": 0.0,
+   "tp": 0,
+   "fp": 0,
+   "fn": 0,
+   "tn": 1588
+  },
+  "players": {
+   "precision": 0.982,
+   "recall": 0.789,
+   "false_alarm_rate": 0.006,
+   "tp": 325,
+   "fp": 6,
+   "fn": 87,
+   "tn": 1072
+  },
+  "firm_players": {
+   "precision": 1.0,
+   "recall": 0.357,
+   "false_alarm_rate": 0.0,
+   "tp": 30,
+   "fp": 0,
+   "fn": 54,
+   "tn": 1078
+  },
+  "lines_unclear": {
+   "precision": 1.0,
+   "recall": 1.0,
+   "false_alarm_rate": 0.0,
+   "tp": 196,
+   "fp": 0,
+   "fn": 0,
+   "tn": 196
+  }
+ },
+ "by_case": {
+  "blur_bad": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines_unclear": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   }
+  },
+  "blur_mild": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": 0.0,
+    "recall": null,
+    "false_alarm_rate": 0.01,
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 97
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines_unclear": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   }
+  },
+  "both_baselines_missing": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   }
+  },
+  "drift_47_53": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 12,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   }
+  },
+  "erase_far": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": 1.0,
+    "recall": 0.99,
+    "false_alarm_rate": null,
+    "tp": 97,
+    "fp": 0,
+    "fn": 1,
+    "tn": 0
+   }
+  },
+  "erase_near": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": 1.0,
+    "recall": 0.949,
+    "false_alarm_rate": null,
+    "tp": 93,
+    "fp": 0,
+    "fn": 5,
+    "tn": 0
+   }
+  },
+  "fullframe": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": 0.0,
+    "recall": null,
+    "false_alarm_rate": 0.031,
+    "tp": 0,
+    "fp": 3,
+    "fn": 0,
+    "tn": 95
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   }
+  },
+  "haze_bad": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines_unclear": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   }
+  },
+  "haze_mild": {
+   "steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_steady": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": 0.0,
+    "recall": null,
+    "false_alarm_rate": 0.01,
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 97
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines_unclear": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   }
+  },
+  "live": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 0.931,
+    "false_alarm_rate": 0.0,
+    "tp": 27,
+    "fp": 0,
+    "fn": 2,
+    "tn": 100
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 0.931,
+    "false_alarm_rate": 0.0,
+    "tp": 27,
+    "fp": 0,
+    "fn": 2,
+    "tn": 100
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 0.985,
+    "false_alarm_rate": null,
+    "tp": 193,
+    "fp": 0,
+    "fn": 3,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   }
+  },
+  "live_erase_far": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 0.917,
+    "false_alarm_rate": 0.0,
+    "tp": 11,
+    "fp": 0,
+    "fn": 1,
+    "tn": 71
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 0.917,
+    "false_alarm_rate": 0.0,
+    "tp": 11,
+    "fp": 0,
+    "fn": 1,
+    "tn": 71
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 0.972,
+    "false_alarm_rate": null,
+    "tp": 105,
+    "fp": 0,
+    "fn": 3,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "players": {
+    "precision": 1.0,
+    "recall": 0.731,
+    "false_alarm_rate": null,
+    "tp": 79,
+    "fp": 0,
+    "fn": 29,
+    "tn": 0
+   },
+   "firm_players": {
+    "precision": 1.0,
+    "recall": 0.571,
+    "false_alarm_rate": null,
+    "tp": 24,
+    "fp": 0,
+    "fn": 18,
+    "tn": 0
+   }
+  },
+  "live_erase_near": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 0.917,
+    "false_alarm_rate": 0.0,
+    "tp": 11,
+    "fp": 0,
+    "fn": 1,
+    "tn": 71
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 0.917,
+    "false_alarm_rate": 0.0,
+    "tp": 11,
+    "fp": 0,
+    "fn": 1,
+    "tn": 71
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 0.972,
+    "false_alarm_rate": null,
+    "tp": 105,
+    "fp": 0,
+    "fn": 3,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 108
+   },
+   "players": {
+    "precision": 1.0,
+    "recall": 0.519,
+    "false_alarm_rate": null,
+    "tp": 56,
+    "fp": 0,
+    "fn": 52,
+    "tn": 0
+   },
+   "firm_players": {
+    "precision": 1.0,
+    "recall": 0.143,
+    "false_alarm_rate": null,
+    "tp": 6,
+    "fp": 0,
+    "fn": 36,
+    "tn": 0
+   }
+  },
+  "same_point": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 3,
+    "fp": 0,
+    "fn": 0,
+    "tn": 93
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 3,
+    "fp": 0,
+    "fn": 0,
+    "tn": 93
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 98,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   },
+   "players": {
+    "precision": 0.0,
+    "recall": null,
+    "false_alarm_rate": 0.01,
+    "tp": 0,
+    "fp": 1,
+    "fn": 0,
+    "tn": 97
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 98
+   }
+  },
+  "synthetic_rotate": {
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 21,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 21
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 21
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 21
+   },
+   "level": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 15,
+    "fp": 0,
+    "fn": 0,
+    "tn": 6
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 21
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 21
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 21
+   },
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 3,
+    "fp": 0,
+    "fn": 0,
+    "tn": 3
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 3,
+    "fp": 0,
+    "fn": 0,
+    "tn": 3
+   }
+  },
+  "synthetic_shift": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 16,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 16,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 16,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 16
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 16
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 16
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 16
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 16
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 16
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 16
+   }
+  },
+  "synthetic_squash": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 16,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 16,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 18,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 18
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 18
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 18
+   },
+   "level": {
+    "precision": 1.0,
+    "recall": 0.4,
+    "false_alarm_rate": 0.0,
+    "tp": 4,
+    "fp": 0,
+    "fn": 6,
+    "tn": 8
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 18
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 18
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 18
+   }
+  },
+  "synthetic_tilt": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 12,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 12,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 15,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   }
+  },
+  "synthetic_zoom": {
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 15,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 15
+   },
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 9,
+    "fp": 0,
+    "fn": 0,
+    "tn": 3
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 9,
+    "fp": 0,
+    "fn": 0,
+    "tn": 3
+   }
+  },
+  "synthetic_zoom_out": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 8,
+    "fp": 0,
+    "fn": 0,
+    "tn": 2
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 8,
+    "fp": 0,
+    "fn": 0,
+    "tn": 2
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 9,
+    "fp": 0,
+    "fn": 0,
+    "tn": 4
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 13
+   }
+  },
+  "view_drift": {
+   "steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 29,
+    "fp": 0,
+    "fn": 0,
+    "tn": 100
+   },
+   "firm_steady": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": 0.0,
+    "tp": 29,
+    "fp": 0,
+    "fn": 0,
+    "tn": 100
+   },
+   "baselines": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "false_alarm_rate": null,
+    "tp": 196,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "firm_baselines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "firm_lines": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "firm_level": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   },
+   "firm_players": {
+    "precision": null,
+    "recall": null,
+    "false_alarm_rate": 0.0,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 196
+   }
+  }
+ },
+ "false_alarm_any_check": {
+  "real_unedited": {
+   "frames": 98,
+   "with_false_warning": 1
+  },
+  "fullframe_all_ok": {
+   "frames": 98,
+   "with_any_warning": 3
+  },
+  "real_unedited_firm": {
+   "frames": 294,
+   "with_false_firm_warning": 0
+  }
+ },
+ "match_replay": {
+  "checks": 195,
+  "span_min": 71.9,
+  "params": {
+   "WINDOW": 3,
+   "DEBOUNCE": 2,
+   "TEAM_WARN_CHECKS": 4
+  },
+  "setup_messages": [
+   {
+    "check": "baselines",
+    "level": "hint",
+    "fix": "Turn the phone right if you can; the near baseline is partly cut off."
+   }
+  ],
+  "firm_warnings": 4,
+  "firm_by_check": {
+   "steady": 4
+  },
+  "hints_shown": 0,
+  "hints_by_check": {},
+  "hint_check_count_if_never_dismissed": 191
+ },
+ "latency_ms": {
+  "check_median": 19.8,
+  "check_p95": 25.74,
+  "detector_median": 141.0,
+  "detector_threads": 4,
+  "check_threads": 1,
+  "cpu": "x86_64",
+  "frame": "640x360"
+ }
+}

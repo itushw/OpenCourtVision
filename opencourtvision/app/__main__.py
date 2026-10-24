@@ -28,6 +28,7 @@ def main(argv=None):
     p = sub.add_parser("analyze"); p.add_argument("video"); p.add_argument("--work", required=True)
     p.add_argument("--final"); p.add_argument("--mode", choices=("match", "rallies"), default="match")
     p.add_argument("--labels"); p.add_argument("--sport", default="tennis"); p.add_argument("--region")
+    p.add_argument("--framing", help="record screen's vamos.framing_quality.v1 JSON (quality signal, never a refusal)")
     p.add_argument("--teams", nargs=2)
 
     p = sub.add_parser("review"); p.add_argument("work"); p.add_argument("--n", type=int, default=12)
@@ -79,7 +80,7 @@ def main(argv=None):
         return _out(r)
     if A.cmd == "analyze":
         doc = analyze_mod.analyze(A.video, A.work, final=A.final, mode=A.mode, teams=A.teams,
-                                  sport=A.sport, labels=A.labels, region=A.region)
+                                  sport=A.sport, labels=A.labels, region=A.region, framing=A.framing)
         return _out(dict(session=doc["id"], work=doc["paths"]["work"], mode=doc["mode"],
                          n_points=len(doc["points"]), n_review=len(doc["review"]),
                          quality=doc["quality"], share_opt_in=doc["share_opt_in"],

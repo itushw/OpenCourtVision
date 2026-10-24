@@ -1,0 +1,516 @@
+{
+ "schema": "vamos.bench.framing_check.v1",
+ "motion": "homography",
+ "data": "17 Oct doubles, detbench frames (PRIVATE; numbers only)",
+ "frames": 303,
+ "views": [
+  0,
+  1,
+  2,
+  3
+ ],
+ "detector": "vision_full_roi",
+ "conf": 0.5,
+ "seed": 17,
+ "reps": 2,
+ "size": [
+  640,
+  360
+ ],
+ "params": {
+  "EDGE_FRAC": 0.005,
+  "DRIFT_FRAC": 0.01,
+  "ROLL_DEG": 4.0,
+  "ELEV_MIN_DEG": 3.5,
+  "ZONE_X": [
+   -4.0,
+   14.97
+  ],
+  "ZONE_Y": [
+   -6.5,
+   30.27
+  ],
+  "BENCH": [
+   0.5,
+   3.0
+  ],
+  "WINDOW": 20,
+  "PRESENT_MIN": 0.3,
+  "DEBOUNCE": 3,
+  "TEAM_MIN": 1,
+  "HALF_VISIBLE_MIN": 0.5,
+  "MOTION": "homography",
+  "ORB_N": 1500,
+  "MIN_INLIERS": 25,
+  "LINE_IN_MIN": 0.98,
+  "LINES_MIN": 0.35,
+  "TOPHAT_K": 7,
+  "TOPHAT_T": 14,
+  "SHARP_MIN": 0.5
+ },
+ "drift_threshold_px": 7.34,
+ "ambiguous_drift_cases_unscored": 135,
+ "cases": {
+  "clean": 202,
+  "synthetic_tilt": 102,
+  "synthetic_zoom": 110,
+  "team_removed": 606,
+  "synthetic_zoom_out": 103,
+  "synthetic_rotate": 109,
+  "synthetic_squash": 85,
+  "synthetic_shift": 97,
+  "real_move": 177
+ },
+ "detector_sees_2plus2": 0.644,
+ "drift_scan": {
+  "per_view_max_px": {
+   "0": 30.2,
+   "1": 108.83,
+   "2": 0.42,
+   "3": 73.87
+  },
+  "frames_over_threshold": 135,
+  "of": 303,
+  "first_over_threshold_s": {
+   "0": 2298,
+   "1": 2944,
+   "2": null,
+   "3": 5185
+  }
+ },
+ "overall": {
+  "camera_moved": {
+   "precision": 0.997,
+   "recall": 1.0,
+   "f1": 0.998,
+   "tp": 602,
+   "fp": 2,
+   "fn": 0,
+   "tn": 246
+  },
+  "court_cut_off": {
+   "precision": 0.999,
+   "recall": 0.999,
+   "f1": 0.999,
+   "tp": 1555,
+   "fp": 1,
+   "fn": 1,
+   "tn": 34
+  },
+  "too_low_or_tilted": {
+   "precision": 1.0,
+   "recall": 0.696,
+   "f1": 0.821,
+   "tp": 80,
+   "fp": 0,
+   "fn": 35,
+   "tn": 1476
+  },
+  "far_team_missing": {
+   "precision": 0.935,
+   "recall": 1.0,
+   "f1": 0.967,
+   "tp": 303,
+   "fp": 21,
+   "fn": 0,
+   "tn": 484
+  },
+  "near_team_missing": {
+   "precision": 0.962,
+   "recall": 1.0,
+   "f1": 0.981,
+   "tp": 303,
+   "fp": 12,
+   "fn": 0,
+   "tn": 493
+  },
+  "corner_out": {
+   "precision": 0.987,
+   "recall": 0.973,
+   "f1": 0.98,
+   "tp": 1832,
+   "fp": 25,
+   "fn": 51,
+   "tn": 4456
+  }
+ },
+ "by_case": {
+  "clean": {
+   "camera_moved": {
+    "precision": 0.0,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 2,
+    "fn": 0,
+    "tn": 200
+   },
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 202,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 202
+   },
+   "far_team_missing": {
+    "precision": 0.0,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 8,
+    "fn": 0,
+    "tn": 194
+   },
+   "near_team_missing": {
+    "precision": 0.0,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 5,
+    "fn": 0,
+    "tn": 197
+   },
+   "corner_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 230,
+    "fp": 0,
+    "fn": 0,
+    "tn": 578
+   }
+  },
+  "synthetic_tilt": {
+   "camera_moved": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 90,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1
+   },
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 102,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 102
+   },
+   "corner_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 130,
+    "fp": 0,
+    "fn": 0,
+    "tn": 278
+   }
+  },
+  "synthetic_zoom": {
+   "camera_moved": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 82,
+    "fp": 0,
+    "fn": 0,
+    "tn": 10
+   },
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 110,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 110
+   },
+   "corner_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 195,
+    "fp": 0,
+    "fn": 0,
+    "tn": 245
+   }
+  },
+  "team_removed": {
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 606,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 606
+   },
+   "far_team_missing": {
+    "precision": 0.959,
+    "recall": 1.0,
+    "f1": 0.979,
+    "tp": 303,
+    "fp": 13,
+    "fn": 0,
+    "tn": 290
+   },
+   "near_team_missing": {
+    "precision": 0.977,
+    "recall": 1.0,
+    "f1": 0.989,
+    "tp": 303,
+    "fp": 7,
+    "fn": 0,
+    "tn": 296
+   },
+   "corner_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 690,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1734
+   }
+  },
+  "synthetic_zoom_out": {
+   "camera_moved": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 66,
+    "fp": 0,
+    "fn": 0,
+    "tn": 11
+   },
+   "court_cut_off": {
+    "precision": 0.985,
+    "recall": 0.985,
+    "f1": 0.985,
+    "tp": 67,
+    "fp": 1,
+    "fn": 1,
+    "tn": 34
+   },
+   "too_low_or_tilted": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 103
+   },
+   "corner_out": {
+    "precision": 0.986,
+    "recall": 0.986,
+    "f1": 0.986,
+    "tp": 71,
+    "fp": 1,
+    "fn": 1,
+    "tn": 339
+   }
+  },
+  "synthetic_rotate": {
+   "camera_moved": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 24,
+    "fp": 0,
+    "fn": 0,
+    "tn": 20
+   },
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 109,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 68,
+    "fp": 0,
+    "fn": 0,
+    "tn": 41
+   },
+   "corner_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 126,
+    "fp": 0,
+    "fn": 0,
+    "tn": 310
+   }
+  },
+  "synthetic_squash": {
+   "camera_moved": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 80,
+    "fp": 0,
+    "fn": 0,
+    "tn": 1
+   },
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 85,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": 1.0,
+    "recall": 0.255,
+    "f1": 0.407,
+    "tp": 12,
+    "fp": 0,
+    "fn": 35,
+    "tn": 38
+   },
+   "corner_out": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 96,
+    "fp": 0,
+    "fn": 0,
+    "tn": 244
+   }
+  },
+  "synthetic_shift": {
+   "camera_moved": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 83,
+    "fp": 0,
+    "fn": 0,
+    "tn": 3
+   },
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 97,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 97
+   },
+   "corner_out": {
+    "precision": 1.0,
+    "recall": 0.992,
+    "f1": 0.996,
+    "tp": 125,
+    "fp": 0,
+    "fn": 1,
+    "tn": 262
+   }
+  },
+  "real_move": {
+   "camera_moved": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 177,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "court_cut_off": {
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 177,
+    "fp": 0,
+    "fn": 0,
+    "tn": 0
+   },
+   "too_low_or_tilted": {
+    "precision": null,
+    "recall": null,
+    "f1": null,
+    "tp": 0,
+    "fp": 0,
+    "fn": 0,
+    "tn": 177
+   },
+   "corner_out": {
+    "precision": 0.876,
+    "recall": 0.775,
+    "f1": 0.822,
+    "tp": 169,
+    "fp": 24,
+    "fn": 49,
+    "tn": 466
+   }
+  }
+ },
+ "latency_ms": {
+  "full_median": 19.17,
+  "full_p95": 24.34,
+  "geometry_only_median": 0.715,
+  "threads": 1,
+  "cpu": "x86_64",
+  "frame": "640x360 gray"
+ }
+}
