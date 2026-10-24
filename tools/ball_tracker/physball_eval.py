@@ -88,6 +88,14 @@ def sv_geo(G, ctx, cam, pos, evs, sv_shots, win_f=3, tol_m=1.5):
             continue
         dd = ray_dist(cam, pos[idx], np.r_[s["hit_xy"], s["hit_z"]])
         G["rep"] += len(idx); G["rep_ok"] += int((dd <= tol_m).sum()); G["found"] += bool((dd <= tol_m).any())
+    # last contact: the point's final SV shot (what decides the winner) -- ball found at it (+-win_f, within tol_m)
+    if shots and cam is not None and shots[-1] is sv_shots[-1]:
+        s = shots[-1]; k = int(round((s["t"] - t0) * C.AFPS)); lo, hi = max(0, k - win_f), min(n - 1, k + win_f)
+        idx = [i for i in range(lo, hi + 1) if ok[i]]
+        G["last_n"] += 1
+        if idx:
+            G["last_found"] += bool((ray_dist(cam, pos[idx], np.r_[s["hit_xy"], s["hit_z"]]) <= tol_m).any())
+        G["last_hit_ev"] += any(e["kind"] == "hit" and abs(e["i"] - k) <= 4 for e in evs if "i" in e)
     # bounces: SV bounce of shot i happens between shot i and shot i+1 (or the end)
     allsh = sorted(sv_shots, key=lambda s: s["t"])
     bo = [e for e in evs if e["kind"] == "bounce" and np.isfinite(e.get("x", np.nan))]
@@ -124,11 +132,12 @@ def sv_geo_summary(G):
                 bounces_per_point=f(G["bounces"], G["pts"]), bounce_precision=f(G["bounce_ok"], G["bounces"]),
                 bounce_recall=f(G["sv_bounce_found"], G["sv_bounces"]), sv_bounces=G["sv_bounces"],
                 final_bounce_found=f(G["fin_rep"], G["fin_n"]), final_bounce_precision=f(G["fin_ok"], G["fin_rep"]),
-                final_bounce_ok=G["fin_ok"], final_bounce_n=G["fin_n"])
+                final_bounce_ok=G["fin_ok"], final_bounce_n=G["fin_n"],
+                last_contact_found=f(G["last_found"], G["last_n"]), last_contact_hit_event=f(G["last_hit_ev"], G["last_n"]), last_contact_n=G["last_n"])
 
 
 def new_geo():
-    return dict(shots=0, found=0, rep=0, rep_ok=0, pts=0, bounces=0, bounce_ok=0, sv_bounces=0, sv_bounce_found=0, fin_n=0, fin_rep=0, fin_ok=0)
+    return dict(shots=0, found=0, rep=0, rep_ok=0, pts=0, bounces=0, bounce_ok=0, sv_bounces=0, sv_bounce_found=0, fin_n=0, fin_rep=0, fin_ok=0, last_n=0, last_found=0, last_hit_ev=0)
 
 
 def load_bounce_gt(path):
@@ -239,6 +248,8 @@ def main():
     ap.add_argument("--out", required=True); ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--write_v3"); ap.add_argument("--v3"); ap.add_argument("--write_arm", default="p3")
     ap.add_argument("--bounce_gt", help="hand-marked last bounces (bounce-marker labels JSON)")
+    ap.add_argument("--dump_pos", help="DIR: save each clip's tracker output (pos, conf, xyz-free events) for the first arm "
+                    "(teacher tracks for the learned candidate scorer / event net; private)")
     a = ap.parse_args()
     GT = load_bounce_gt(a.bounce_gt) if a.bounce_gt else {}
     warnings.filterwarnings("ignore")
@@ -288,6 +299,12 @@ def main():
                     gtr.setdefault(arm, []).append(row[arm]["gt_last"])
                 if phr is not None and "stats" in phr:
                     row[arm]["stats"] = phr["stats"]
+                if a.dump_pos and gi == 0 and arm == arms[0]:
+                    os.makedirs(a.dump_pos, exist_ok=True)
+                    np.savez_compressed(os.path.join(a.dump_pos, f"{ctx.name}.npz"), pos=pos,
+                                        conf=(phr["conf"] if phr is not None else np.isfinite(pos[:, 0]).astype(float)),
+                                        ev_i=np.array([e["i"] for e in evs if "i" in e], int),
+                                        ev_kind=np.array([e["kind"] for e in evs if "i" in e]), t0=ctx.t0)
             per.append(row)
         nfr = sum(c[1].n for c in ctxs)
         table = {k: dict(EH.summarise(v), **sv_geo_summary(geo[k]), **(gt_summary(gtr.get(k, [])) if GT else {}),

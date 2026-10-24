@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 
+from .. import privacy
 from ..detection.audio import read_wav
 from ..ffmpeg import ffmpeg_bin
 from ..utils import hms
@@ -92,11 +93,27 @@ def detect_deuce_rule(texts):
     return max(votes, key=votes.get)
 
 
+def stt_model(model=DEFAULT_MODEL):
+    """Model mlx-whisper may load. Beta mode: a local directory only (bundled `whisper` or an explicit path), with
+    HF_HUB_OFFLINE=1 set, else None (STT disabled). mlx-whisper treats anything else as a huggingface.co repo id."""
+    if not privacy.beta_mode():
+        return model
+    os.environ.update(privacy.OFFLINE_ENV)
+    for m in (model, privacy.bundled("whisper")):
+        if m and os.path.isdir(m):
+            return m
+    return None
+
+
 def transcribe_callouts(R, start, wav16k, workdir, model=DEFAULT_MODEL, run_stt=True):
     """Transcribe the window before each rally. Cached in workdir/stt_cache.json; with run_stt=False only the cache is read."""
     cache = os.path.join(workdir, "stt_cache.json")
     C = json.load(open(cache)) if os.path.exists(cache) else {}
     if not run_stt:
+        return C
+    model = stt_model(model)
+    if model is None:
+        print("beta mode: Whisper weights are not on the device, so spoken-score STT is off (no Hugging Face download)")
         return C
     import mlx_whisper  # Apple Silicon only
     nw = os.path.join(workdir, "audio_16k_norm.wav")

@@ -40,6 +40,20 @@ final class AppModel: ObservableObject {
     @Published var work: URL?
     @Published var finalScore = ""
     @Published var lastExport: URL?
+    // Highlights only
+    @Published var hlSport = "tennis"
+    @Published var hlPreset = "social"
+    @Published var hlTitle = ""
+    @Published var rcName = ""
+    @Published var rcClass = ""
+    @Published var rcRanking = ""
+    @Published var rcContact = ""
+    @Published var rcMute = false
+    @Published var hlScoreSocial = true          // score overlay per preset (shown only when confirmed / high-confidence)
+    @Published var hlScoreRecruit = false
+    @Published var hlLongShot = "cut"            // 9:16 long cross-court shots: cut to the receiving side | fast pan
+    @Published var hlOut: URL?
+    @Published var hlSummary: String?
 
     let bridge = EngineBridge(workRoot: EngineBridge.defaultWorkRoot())
 
@@ -109,6 +123,34 @@ final class AppModel: ObservableObject {
         }, then: { r in
             self.open(work: work)
             self.lastMessage = "Found \(r["n_points"] ?? 0) points · \(r["n_review"] ?? 0) to check"
+        })
+    }
+
+    /// One click: pick a video -> reel(s) + best clips in a folder next to the sessions. No scoring, no player ID.
+    func highlightsOnly() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.movie, .mpeg4Movie, .quickTimeMovie]
+        panel.allowsMultipleSelection = false
+        panel.message = "Pick any tennis or padel video: a match, a lesson or a drill."
+        guard panel.runModal() == .OK, let video = panel.url else { return }
+        let stamp = ISO8601DateFormatter().string(from: Date()).replacingOccurrences(of: ":", with: "-")
+        let out = bridge.workRoot.appendingPathComponent("highlights/\(video.deletingPathExtension().lastPathComponent)-\(hlPreset)-\(stamp)")
+        let sport = hlSport, preset = hlPreset, title = hlTitle, mute = rcMute
+        let score = preset == "social" ? hlScoreSocial : hlScoreRecruit, longShot = hlLongShot
+        let rec = ["name": rcName, "class_year": rcClass, "ranking": rcRanking, "contact": rcContact]
+        let started = Date()
+        engine("Making highlights from \(video.lastPathComponent)…", reloadAfter: false, { b in
+            try b.highlights(video: video, out: out, sport: sport, preset: preset, title: title, recruit: rec, mute: mute,
+                             score: score, longShot: longShot)
+        }, then: { r in
+            self.hlOut = out
+            let ex = r["exports"] as? [String: Any] ?? [:]
+            let first = (ex["9:16"] ?? ex["16:9"]) as? [String: Any]
+            if let reel = first?["reel"] as? String { self.lastExport = URL(fileURLWithPath: reel) }
+            let mins = Int(Date().timeIntervalSince(started) / 60.0 + 0.5)
+            let rate = r["minutes_per_hour_of_footage"] as? Double ?? 0
+            self.hlSummary = "\(r["rallies"] ?? 0) rallies found · done in ~\(mins) min (\(String(format: "%.1f", rate)) min per hour of video)"
+            self.lastMessage = "Highlights ready"
         })
     }
 
@@ -222,6 +264,7 @@ struct ImportView: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Import a match").font(.largeTitle.bold())
             Text("Free · on your Mac · no sign-in").foregroundStyle(.secondary)
+            HighlightsOnlyBox()
             HStack {
                 TextField("Final score (optional, e.g. 6-4 3-6 10-7)", text: $m.finalScore).frame(maxWidth: 320)
                 Text("Without it Vamos cuts rallies; add it to score the match.").font(.caption).foregroundStyle(.secondary)
@@ -247,6 +290,62 @@ struct ImportView: View {
             }
             Spacer()
         }.padding(32)
+    }
+}
+
+struct HighlightsOnlyBox: View {
+    @EnvironmentObject var m: AppModel
+    var body: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 10) {
+                Button { m.highlightsOnly() } label: {
+                    Label("Highlights only", systemImage: "sparkles.tv")
+                        .font(.title2.bold()).frame(maxWidth: .infinity, minHeight: 56)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+                .disabled(!m.engineOK || m.busy != nil)
+                .help("One video in, a styled reel and the best clips out. No scoring needed.")
+                HStack(spacing: 16) {
+                    Picker("Sport", selection: $m.hlSport) { Text("Tennis").tag("tennis"); Text("Padel").tag("padel") }
+                        .pickerStyle(.segmented).frame(maxWidth: 220)
+                    Picker("Export", selection: $m.hlPreset) { Text("Social reel").tag("social"); Text("Recruiting").tag("recruiting") }
+                        .pickerStyle(.segmented).frame(maxWidth: 280)
+                }
+                if m.hlPreset == "social" {
+                    TextField("Title on the intro (optional, e.g. Genetes · Ibiza)", text: $m.hlTitle).frame(maxWidth: 420)
+                    HStack(spacing: 16) {
+                        Toggle("Show score", isOn: $m.hlScoreSocial)
+                            .help("Only when the score is confirmed or high-confidence; never guessed.")
+                        Picker("Long shots (9:16)", selection: $m.hlLongShot) {
+                            Text("Cut to receiver").tag("cut"); Text("Fast pan").tag("fast_pan")
+                        }.pickerStyle(.segmented).frame(maxWidth: 360)
+                    }
+                    Text("9:16 + 16:9 reel and the best clips · broadcast camera: wide rally, reaction close-up.")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    HStack {
+                        TextField("Player name", text: $m.rcName)
+                        TextField("Class of (e.g. 2028)", text: $m.rcClass).frame(maxWidth: 140)
+                        TextField("UTR / ranking", text: $m.rcRanking).frame(maxWidth: 160)
+                    }.frame(maxWidth: 640)
+                    HStack {
+                        TextField("Contact (email or phone)", text: $m.rcContact).frame(maxWidth: 320)
+                        Toggle("Mute audio", isOn: $m.rcMute)
+                        Toggle("Show score", isOn: $m.hlScoreRecruit)
+                            .help("Only when the score is confirmed or high-confidence; never guessed.")
+                    }
+                    Text("3–5 min 16:9 cut for college coaches: title card, serves, net play, best points. No music.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let sum = m.hlSummary, let out = m.hlOut {
+                    HStack {
+                        Text(sum).font(.callout)
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([out]) }
+                        if let reel = m.lastExport { Button("Play reel") { NSWorkspace.shared.open(reel) } }
+                    }
+                }
+            }.padding(8)
+        }
     }
 }
 
