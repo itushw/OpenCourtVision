@@ -79,11 +79,11 @@ Players are anonymous slot ids. There is no name, face, embedding, portrait, or 
 
 ## Feature flags
 
-`default_feature_flags(region)` in `opencourtvision.api.match_report` is the default a producer should record. It is **not** the whole-match decoder country list in `scoring/region_config.py`. Those are different switches.
+`default_feature_flags(region)` in `opencourtvision.api.match_report` reads `opencourtvision.policy`. It is **not** the whole-match decoder country list in `scoring/region_config.py`. Those are different switches.
 
-| Feature | US | Every other ISO country |
+| Feature | US, and any region that is not Spain or an EU member state | Spain and EU member states |
 |---|---|---|
-| `line_calls` | off | on |
+| `line_calls` | off | on, unless a config override holds them |
 | `ball_speed` | off | on |
 | `automatic_scoring` | off | on |
 | `court`, `points`, `rallies`, `ball`, `shots`, `stats`, `heatmaps`, `highlights` | on | on |
@@ -200,6 +200,6 @@ These are recorded so the UI and model lanes can disagree in the open, not so th
 3. **Wall line calls.** A glass or wall *bounce* has no court point. A *line call* whose `line` is `wall` still carries the floor-seam court point, because a measured in/out call requires one. That seam is not a height.
 4. **Disabled versus omitted.** Both are valid. The US fixture shows the disabled object. The UI has to treat a missing `line_calls`, `ball_speed`, or `scoring.automatic` the same way.
 5. **km/h here, mph in captions.** The report uses the plan's km/h caps. `speeds.py` still speaks mph. Conversion belongs in the UI.
-6. **Who else defaults off.** Only `US` defaults the three gates off. Other countries, including ones where the whole-match decoder is off, default them on until counsel says otherwise.
+6. **Who else defaults off.** Spain and the EU member states default line calls, inferred scoring, and ball speed on. `US` defaults them off. Every other value, including an unknown region, uses that US set. The runtime module is `opencourtvision.policy` (`docs/feature_policy.md`). It is not the whole-match decoder country list.
 7. **No per-user toggle yet.** `user_off` / `user_on` are not in v2. A person locking a score is the override above, not a feature flag.
 8. **This document is not emitted by `analyze()` yet.** The pipeline still returns `MatchResult`. Wiring `vamos analyze` to write v2 is later work and must not change the v1.1 reader.

@@ -46,17 +46,21 @@ def load_schema():
     return json.loads(SCHEMA_PATH.read_text())
 
 
-def default_feature_flags(region):
-    """Feature flags for a report. US defaults the three counsel-gated features off. Every other
-    ISO country defaults them on. The report records the flags that actually ran; this is the default."""
-    code = (region or "").upper()
-    if not re.fullmatch(r"[A-Z]{2}", code):
-        raise ValueError("region must be an ISO 3166-1 alpha-2 code")
-    us = code == "US"
+def default_feature_flags(region, config=None):
+    """Report feature flags for `region`, from the runtime policy in `opencourtvision.policy`.
+
+    EU member states, Spain included, default the three counsel-gated features on. `US` defaults them
+    off. Any other value, including an unknown or malformed region, uses that same off set. The report
+    `reason` matches the effective bit (`region_default_on` / `region_default_off`), which is what the
+    schema allows. Court, points, rallies, ball, shots, stats, heatmaps, and highlights stay on.
+    """
+    from ..policy import resolve
+
+    decision = resolve(region, config)
     flags = {}
     for name in FEATURES:
-        off = us and name in GATED_OFF_IN_US
-        flags[name] = {"enabled": not off, "reason": "region_default_off" if off else "region_default_on"}
+        on = decision.allows(name) if name in GATED_OFF_IN_US else True
+        flags[name] = {"enabled": on, "reason": "region_default_on" if on else "region_default_off"}
     return flags
 
 

@@ -245,8 +245,10 @@ def test_feature_flag_defaults_and_us_report_does_not_invent_gated_values():
         if name not in GATED_OFF_IN_US:
             assert us[name]["enabled"] is True
             assert es[name]["enabled"] is True
-    with pytest.raises(ValueError):
-        default_feature_flags("USA")
+    # A malformed region is unknown and uses the US set. It does not raise and it does not guess a country.
+    assert default_feature_flags("USA") == us
+    assert default_feature_flags(None) == us
+    assert default_feature_flags("FR")["line_calls"]["enabled"] is True
 
 
 def test_us_fixture_omits_or_disables_gated_sections(reports, validator):

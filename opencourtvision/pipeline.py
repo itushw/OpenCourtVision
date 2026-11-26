@@ -38,7 +38,9 @@ def add_arguments(ap):
     ap.add_argument("--hl_max", type=float, default=240, help="max highlights duration (s)")
     ap.add_argument("--segmenter", choices=("smart", "e1", "legacy"), default="smart",
                     help="e1: audio-only point segmentation (+E3 gap fill), padding never merges points (eng notes §2.8.7); legacy: old merge rule")
-    ap.add_argument("--region", choices=("US", "UK", "ES", "ROW"), help="region profile (default env OCV_BUILD_REGION or ROW; a US-variant build is always US)")
+    ap.add_argument("--region", help="ISO 3166-1 alpha-2 for the one-shot feature policy (docs/feature_policy.md). "
+                    "No geolocation. Unknown values use the US set: no inferred score, line calls, or ball speed. "
+                    "Also selects the older storefront profile (editloop.build.flags; default env OCV_BUILD_REGION or ROW).")
     ap.add_argument("--motion", help="motion-energy npz: the live-play keep/drop gate (US smart segmenter, on by default) and "
                     "the vision rally-cue fallback (OCV_VISION_RALLY_CUES=1)")
     return ap
@@ -172,8 +174,21 @@ def run(A):
                      f"{s['gap_after']:.1f},{int(i in co)},{s['react']:.1f},{why.get(i, '') if i in hl else ''}\n")
 
     chk = checks(segs, games)
-    tl = score_timeline(segs, C, start)
-    write_score_csv(tl, P("score_timeline.csv"))
+    # Inferred scoring is a gated stage. A manual --final was already applied above via assign_changeovers.
+    from .policy import apply_match_gates, produce_ball_speed, produce_frame_push, produce_line_calls, produce_outputs_3d, resolve
+    decision = resolve(getattr(A, "region", None))
+    gated = apply_match_gates(decision, {
+        "line_calls": produce_line_calls,
+        "ball_speed": produce_ball_speed,
+        "automatic_scoring": lambda: score_timeline(segs, C, start),
+        "outputs_3d": produce_outputs_3d,
+        "frame_push": produce_frame_push,
+    })
+    if gated["automatic_scoring"].invoked:
+        tl = gated["automatic_scoring"].section
+        write_score_csv(tl, P("score_timeline.csv"))
+    else:
+        tl = []
     chk["callouts_matched"] = sum(r["conf"] == "callout" for r in tl)
     chk["discrepancies"] = [(r["point"], hms(r["start"]), r["flag"]) for r in tl if r["flag"]]
     ends = [segs[c[0] - 1]["B"] for c in games["changeover_gaps"]]
@@ -184,7 +199,10 @@ def run(A):
     cf = found_callouts(C, start)
     rep = dict(mode="match", mode_suggestion=suggestion, match_start_s=start, match_start_hms=hms(start), warmup_evidence=ev, games=games, checks=chk, n_callouts=len(cf),
                callouts=cf[:200], highlights=[(i + 1, hms(segs[i]["A"]), round(segs[i]["B"] - segs[i]["A"], 1), why[i]) for i in hl],
-               cut_total_s=round(sum(s["B"] - s["A"] for s in segs), 1), stage_times_s=T.times)
+               cut_total_s=round(sum(s["B"] - s["A"] for s in segs), 1), stage_times_s=T.times,
+               feature_policy=decision.public(),
+               gated_stages={name: {"invoked": result.invoked, "status": "disabled" if not result.invoked else "enabled"}
+                             for name, result in gated.items()})
     json.dump(rep, open(P("swingcut_report.json"), "w"), indent=1, default=str)
     print(json.dumps({k: v for k, v in rep.items() if k != "callouts"}, indent=1, default=str))
     if A.render:
