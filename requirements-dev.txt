@@ -1,3 +1,5 @@
 -r requirements.txt
 pytest>=8
 ruff>=0.5
+# MatchReport v2 schema tests only. MIT. The pipeline does not import it.
+jsonschema>=4.18
