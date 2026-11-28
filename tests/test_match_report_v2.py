@@ -1,0 +1,396 @@
+"""MatchReport v2: fixtures validate, the schema stays closed, and a user score lock is not rewritten.
+
+    python -m pytest tests/test_match_report_v2.py -q
+"""
+import copy
+import json
+import math
+from pathlib import Path
+
+import pytest
+from jsonschema import Draft202012Validator
+
+from opencourtvision import api
+from opencourtvision.api.match_report import (
+    FEATURES,
+    FORBIDDEN_KEY,
+    GATED_OFF_IN_US,
+    SCHEMA_ID,
+    SCHEMA_VERSION,
+    LockedScoreError,
+    apply_model_rescore,
+    default_feature_flags,
+    load_schema,
+)
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE_DIR = ROOT / "examples" / "match_report_v2"
+SURFACE = FIXTURE_DIR / "schema_surface.json"
+DENYLIST = ROOT / "ci" / "us_build_denylist.txt"
+HONEST = {"measured", "unsure", "abstain"}
+EU_NAMES = ("tennis_singles.json", "tennis_doubles.json", "padel_doubles.json")
+
+
+def _token(value):
+    return json.dumps(value, sort_keys=True)
+
+
+def _walk_schema(node, path, acc, defs):
+    if isinstance(node, list):
+        for item in node:
+            _walk_schema(item, path, acc, defs)
+        return
+    if not isinstance(node, dict):
+        return
+    if "$ref" in node:
+        _walk_schema(defs[node["$ref"].rsplit("/", 1)[-1]], path, acc, defs)
+    if "enum" in node:
+        acc["enums"].setdefault(path, set()).update(node["enum"])
+    if "const" in node:
+        acc["consts"].setdefault(path, set()).add(node["const"])
+    props = node.get("properties")
+    if isinstance(props, dict):
+        for key, child in props.items():
+            child_path = f"{path}.{key}" if path else key
+            acc["props"].add(child_path)
+            _walk_schema(child, child_path, acc, defs)
+    items = node.get("items")
+    if isinstance(items, dict):
+        _walk_schema(items, path + "[]", acc, defs)
+    elif isinstance(items, list):
+        for child in items:
+            _walk_schema(child, path + "[]", acc, defs)
+    for key in ("allOf", "anyOf", "oneOf"):
+        for child in node.get(key, []):
+            _walk_schema(child, path, acc, defs)
+    for key in ("if", "then", "else", "not"):
+        if key in node:
+            _walk_schema(node[key], path, acc, defs)
+
+
+def schema_surface(schema):
+    acc = {"props": set(), "enums": {}, "consts": {}}
+    _walk_schema(schema, "", acc, schema["$defs"])
+
+    def values(bucket):
+        return {path: sorted(vals, key=_token) for path, vals in sorted(bucket.items())}
+
+    return {
+        "$schema": schema["$schema"],
+        "$id": schema["$id"],
+        "required": list(schema["required"]),
+        "defs": sorted(schema["$defs"]),
+        "properties": sorted(acc["props"]),
+        "enums": values(acc["enums"]),
+        "consts": values(acc["consts"]),
+    }
+
+
+def _fixture_paths(node, path=""):
+    found = set()
+    if isinstance(node, dict):
+        for key, child in node.items():
+            child_path = f"{path}.{key}" if path else key
+            found.add(child_path)
+            found |= _fixture_paths(child, child_path)
+    elif isinstance(node, list):
+        for child in node:
+            found |= _fixture_paths(child, path + "[]")
+    return found
+
+
+def _scalars(node, found):
+    if isinstance(node, dict):
+        for child in node.values():
+            _scalars(child, found)
+    elif isinstance(node, list):
+        for child in node:
+            _scalars(child, found)
+    else:
+        found.add(_token(node))
+
+
+def _states(node, found):
+    if isinstance(node, dict):
+        if node.get("state") in HONEST:
+            found.add(node["state"])
+        for child in node.values():
+            _states(child, found)
+    elif isinstance(node, list):
+        for child in node:
+            _states(child, found)
+
+
+def _keys(node, found):
+    if isinstance(node, dict):
+        found.update(node)
+        for child in node.values():
+            _keys(child, found)
+    elif isinstance(node, list):
+        for child in node:
+            _keys(child, found)
+
+
+def _apply(matrix, x_px, y_px):
+    x = matrix[0][0] * x_px + matrix[0][1] * y_px + matrix[0][2]
+    y = matrix[1][0] * x_px + matrix[1][1] * y_px + matrix[1][2]
+    z = matrix[2][0] * x_px + matrix[2][1] * y_px + matrix[2][2]
+    return x / z, y / z
+
+
+@pytest.fixture(scope="module")
+def schema():
+    return load_schema()
+
+
+@pytest.fixture(scope="module")
+def reports():
+    out = {}
+    for path in sorted(FIXTURE_DIR.glob("*.json")):
+        if path.name == "schema_surface.json":
+            continue
+        out[path.name] = json.loads(path.read_text())
+    return out
+
+
+@pytest.fixture(scope="module")
+def validator(schema):
+    return Draft202012Validator(schema)
+
+
+def test_schema_is_draft_2020_12(schema):
+    Draft202012Validator.check_schema(schema)
+    assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
+    assert schema["$id"] == "urn:vamos:schema:match_report_v2"
+    assert schema["properties"]["schema"]["const"] == SCHEMA_ID
+    assert schema["properties"]["schema_version"]["const"] == SCHEMA_VERSION
+    assert schema["additionalProperties"] is False
+
+
+def test_closed_objects_reject_unknown_fields(schema):
+    """Complete object definitions are closed, so a z axis or a face field cannot sneak in.
+
+    `if` / `then` fragments are partial constraints and are not definitions.
+    """
+    open_objects = []
+    for node in (schema, *schema["$defs"].values()):
+        if isinstance(node, dict) and node.get("type") == "object" and "properties" in node and "required" in node:
+            if node.get("additionalProperties") is not False:
+                open_objects.append(sorted(node["properties"]))
+    assert open_objects == []
+
+
+def test_schema_surface_snapshot(schema):
+    assert schema_surface(schema) == json.loads(SURFACE.read_text())
+
+
+def test_fixtures_match_the_schema_and_cover_it(schema, reports, validator):
+    assert set(reports) == {*EU_NAMES, "tennis_singles_us.json"}
+    props, enums, consts = set(), set(), set()
+    surface = schema_surface(schema)
+    for name, report in reports.items():
+        errors = sorted(validator.iter_errors(report), key=lambda err: list(err.path))
+        assert not errors, (name, [(list(err.path), err.message) for err in errors[:8]])
+        props |= _fixture_paths(report)
+        _scalars(report, enums)
+    missing_props = sorted(set(surface["properties"]) - props)
+    assert missing_props == []
+    for values in surface["enums"].values():
+        consts.update(values)
+    for values in surface["consts"].values():
+        consts.update(values)
+    missing_values = sorted(value for value in consts if _token(value) not in enums)
+    assert missing_values == []
+
+
+def test_match_result_v1_is_unchanged():
+    assert api.SCHEMA == "vamos.match_result.v1.1"
+    loaded = api.MatchResult.from_dict({"schema": "vamos.match_result.v1", "points": [{"id": 1}], "meta": {}})
+    assert loaded.schema == api.SCHEMA
+    assert loaded.points == [{"id": 1}]
+
+
+def test_fixtures_are_synthetic_and_anonymous(reports):
+    for name, report in reports.items():
+        assert report["video"]["synthetic"] is True
+        assert report["report_id"].startswith("syn-")
+        assert report["video"]["label"].startswith("synthetic-")
+        keys = set()
+        _keys(report, keys)
+        bad = sorted(key for key in keys if FORBIDDEN_KEY.search(key))
+        assert bad == [], (name, bad)
+        for model in report["models"]:
+            assert "/" not in model["name"] and "\\" not in model["name"]
+            assert model["version"].startswith("0.0.0-synthetic")
+
+
+def test_every_full_report_uses_measured_unsure_and_abstain(reports):
+    sections = ("court", "points", "rallies", "ball", "shots", "line_calls", "ball_speed", "scoring", "stats", "heatmaps", "highlights")
+    for name in EU_NAMES:
+        report = reports[name]
+        for section in sections:
+            found = set()
+            _states(report[section], found)
+            assert HONEST <= found, (name, section, found)
+
+
+def test_feature_flag_defaults_and_us_report_does_not_invent_gated_values():
+    us = default_feature_flags("US")
+    es = default_feature_flags("ES")
+    assert set(us) == set(FEATURES)
+    for name in GATED_OFF_IN_US:
+        assert us[name] == {"enabled": False, "reason": "region_default_off"}
+        assert es[name] == {"enabled": True, "reason": "region_default_on"}
+    for name in FEATURES:
+        if name not in GATED_OFF_IN_US:
+            assert us[name]["enabled"] is True
+            assert es[name]["enabled"] is True
+    # A malformed region is unknown and uses the US set. It does not raise and it does not guess a country.
+    assert default_feature_flags("USA") == us
+    assert default_feature_flags(None) == us
+    assert default_feature_flags("FR")["line_calls"]["enabled"] is True
+
+
+def test_us_fixture_omits_or_disables_gated_sections(reports, validator):
+    report = reports["tennis_singles_us.json"]
+    disabled = {"status": "disabled", "reason": "region_default_off"}
+    assert report["region"]["code"] == "US"
+    assert report["region"]["features"] == default_feature_flags("US")
+    assert report["line_calls"] == disabled
+    assert report["ball_speed"] == disabled
+    assert report["scoring"]["automatic"] == disabled
+    assert "kmh" not in json.dumps(report)
+    # The same report with the gated sections removed entirely is also valid. Absence is not a fake value.
+    absent = copy.deepcopy(report)
+    del absent["line_calls"]
+    del absent["ball_speed"]
+    del absent["scoring"]["automatic"]
+    assert not list(validator.iter_errors(absent))
+    for point in report["scoring"]["published"]["points"]:
+        for field in ("winner", "server_team", "server_player_id", "before", "after"):
+            cell = point[field]
+            assert not (cell["source"] == "model" and cell["state"] == "measured")
+    for name in EU_NAMES:
+        flags = reports[name]["region"]["features"]
+        assert flags == default_feature_flags("ES")
+        assert reports[name]["line_calls"]["status"] == "enabled"
+        assert reports[name]["ball_speed"]["status"] == "enabled"
+        assert reports[name]["scoring"]["automatic"]["status"] == "enabled"
+
+
+def test_user_score_lock_is_not_rewritten(reports):
+    scoring = reports["tennis_singles.json"]["scoring"]
+    locked = next(point for point in scoring["published"]["points"] if point["winner"]["source"] == "user")
+    assert locked["winner"]["locked"] is True
+    before = json.loads(json.dumps(scoring))
+    attack_winner = "A" if locked["winner"]["value"] != "A" else "B"
+    updated = apply_model_rescore(scoring, {"points": {locked["point_id"]: {
+        "winner": {"value": attack_winner, "state": "measured", "confidence": 0.99, "source": "model", "locked": False},
+        "before": {"source": "model", "locked": False, "state": "measured", "sets": [9, 9], "games": [0, 0], "points": [0, 0],
+                   "call": "0-0", "server_team": "A", "serve_side": "deuce", "tiebreak": False, "deciding_point": None,
+                   "deuce_index": 0, "advantage_team": None, "game_point": False, "break_point": False, "set_point": False,
+                   "match_point": False, "done": False, "confidence": 0.99, "value": None},
+    }}})
+    kept = next(point for point in updated["published"]["points"] if point["point_id"] == locked["point_id"])
+    assert kept["winner"] == locked["winner"]
+    assert kept["before"] == locked["before"]
+    assert updated["user_overrides"] == scoring["user_overrides"]
+    assert scoring == before
+    finals = json.loads(json.dumps(scoring["published"]["final_sets"]))
+    attacked = apply_model_rescore(scoring, {"final_sets": {"value": [1, 0], "state": "measured", "confidence": 1, "source": "user", "locked": True}})
+    assert attacked["published"]["final_sets"] == finals
+    unlocked = next(point for point in scoring["published"]["points"] if point["winner"]["source"] == "model" and point["winner"]["state"] == "measured")
+    with pytest.raises(LockedScoreError):
+        apply_model_rescore(scoring, {"points": {unlocked["point_id"]: {"winner": {
+            "value": "A", "state": "measured", "confidence": 1, "source": "user", "locked": True,
+        }}}})
+
+
+def test_court_plane_matches_the_reported_homography(reports):
+    for name, report in reports.items():
+        fits = {fit["point_id"]: fit["homography"] for fit in report["court"]["fits"] if fit["state"] == "measured" and fit["homography"]}
+        width, height = report["video"]["width_px"], report["video"]["height_px"]
+        for bounce in report["ball"]["bounces"]:
+            if bounce["state"] != "measured" or bounce["court"] is None:
+                continue
+            x_m, y_m = _apply(fits[bounce["point_id"]], bounce["image"]["x_px"], bounce["image"]["y_px"])
+            assert math.isclose(x_m, bounce["court"]["x_m"], abs_tol=1e-3)
+            assert math.isclose(y_m, bounce["court"]["y_m"], abs_tol=1e-3)
+            assert 0 <= bounce["image"]["x_px"] < width
+            assert 0 <= bounce["image"]["y_px"] < height
+        for sample in report["ball"]["samples"]:
+            if sample["state"] == "measured" and sample["on_plane"] is False:
+                assert sample["court"] is None
+            if sample["image"] is not None:
+                assert 0 <= sample["image"]["x_px"] < width
+                assert 0 <= sample["image"]["y_px"] < height
+
+
+def test_line_calls_use_the_honesty_bands_and_speeds_stay_under_the_caps(reports):
+    for name in EU_NAMES:
+        report = reports[name]
+        for call in report["line_calls"]["calls"]:
+            if call["call"] in ("in", "out") and call["band"] == "clear":
+                assert abs(call["distance_to_line_m"]) > 0.10
+            if call["band"] == "close":
+                assert 0.03 < abs(call["distance_to_line_m"]) <= 0.10
+            if call["call"] == "unsure":
+                assert call["band"] == "unsure_band" and call["state"] == "unsure"
+                assert call["distance_to_line_m"] is None or abs(call["distance_to_line_m"]) <= 0.03
+            if call["call"] == "abstain":
+                assert call["distance_to_line_m"] is None and call["image"] is None
+            if call["call"] == "in":
+                assert call["distance_to_line_m"] > 0
+            if call["call"] == "out":
+                assert call["distance_to_line_m"] < 0
+        for sample in report["ball_speed"]["samples"]:
+            if sample["kmh"]["state"] != "measured":
+                assert sample["kmh"]["value"] is None
+                continue
+            cap = 260 if sample["class"] == "serve" else 200
+            assert 0 < sample["kmh"]["value"] <= cap
+            assert sample["withheld_reason"] is None
+    speeds = reports["tennis_singles.json"]["ball_speed"]["samples"]
+    first = [s["kmh"]["value"] for s in speeds if s["stroke"] == "serve" and s["kmh"]["state"] == "measured"]
+    second = [s["kmh"]["value"] for s in speeds if s["stroke"] == "second_serve" and s["kmh"]["state"] == "measured"]
+    assert first and second and sum(second) / len(second) < sum(first) / len(first)
+
+
+def test_schema_rejects_drift_and_gated_fakes(reports, validator):
+    def rejects(report):
+        assert sorted(validator.iter_errors(report), key=lambda err: list(err.path))
+
+    broken = copy.deepcopy(reports["tennis_singles.json"])
+    broken["ball"]["samples"][0]["z_m"] = 1.2
+    rejects(broken)
+    broken = copy.deepcopy(reports["tennis_singles.json"])
+    broken["players"][0]["face_embedding"] = [0.1]
+    rejects(broken)
+    broken = copy.deepcopy(reports["tennis_singles.json"])
+    del broken["schema_version"]
+    rejects(broken)
+    broken = copy.deepcopy(reports["tennis_singles.json"])
+    sample = next(s for s in broken["ball_speed"]["samples"] if s["class"] == "rally" and s["kmh"]["state"] == "measured")
+    sample["kmh"]["value"] = 250
+    rejects(broken)
+    us = copy.deepcopy(reports["tennis_singles_us.json"])
+    us["line_calls"] = {"status": "enabled", "calls": []}
+    rejects(us)
+    us = copy.deepcopy(reports["tennis_singles_us.json"])
+    us["scoring"]["published"]["points"][0]["winner"] = {
+        "value": "A", "state": "measured", "confidence": 0.99, "source": "model", "locked": False,
+    }
+    rejects(us)
+
+
+def test_packaged_contract_has_no_us_build_denylist_symbols():
+    symbols = [line.strip() for line in DENYLIST.read_text().splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    packaged = [
+        ROOT / "opencourtvision/api/match_report.py",
+        ROOT / "opencourtvision/api/schemas/match_report_v2.schema.json",
+    ]
+    hits = []
+    for path in packaged:
+        text = path.read_text()
+        hits += [(path.name, symbol) for symbol in symbols if symbol in text]
+    assert hits == []

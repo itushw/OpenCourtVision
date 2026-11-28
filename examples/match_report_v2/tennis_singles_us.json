@@ -1,0 +1,933 @@
+{
+  "schema": "vamos.match_report.v2",
+  "schema_version": "2.0.0",
+  "report_id": "syn-tennis-singles-us",
+  "created_at": "2026-11-26T00:00:00Z",
+  "sport": "tennis",
+  "discipline": "singles",
+  "compat": {
+    "match_result_schema": "vamos.match_result.v1.1",
+    "relationship": "sibling"
+  },
+  "models": [
+    {
+      "name": "court-keypoint-net",
+      "version": "0.0.0-synthetic",
+      "role": "court"
+    },
+    {
+      "name": "ball-heatmap-net",
+      "version": "0.0.0-synthetic",
+      "role": "ball"
+    },
+    {
+      "name": "player-slot-net",
+      "version": "0.0.0-synthetic",
+      "role": "player"
+    },
+    {
+      "name": "shot-classifier",
+      "version": "0.0.0-synthetic",
+      "role": "shot"
+    },
+    {
+      "name": "segment-audio",
+      "version": "0.0.0-synthetic",
+      "role": "segment"
+    },
+    {
+      "name": "highlight-ranker",
+      "version": "0.0.0-synthetic",
+      "role": "highlight"
+    }
+  ],
+  "region": {
+    "code": "US",
+    "features": {
+      "court": {
+        "enabled": true,
+        "reason": "region_default_on"
+      },
+      "points": {
+        "enabled": true,
+        "reason": "region_default_on"
+      },
+      "rallies": {
+        "enabled": true,
+        "reason": "region_default_on"
+      },
+      "ball": {
+        "enabled": true,
+        "reason": "region_default_on"
+      },
+      "shots": {
+        "enabled": true,
+        "reason": "region_default_on"
+      },
+      "line_calls": {
+        "enabled": false,
+        "reason": "region_default_off"
+      },
+      "ball_speed": {
+        "enabled": false,
+        "reason": "region_default_off"
+      },
+      "automatic_scoring": {
+        "enabled": false,
+        "reason": "region_default_off"
+      },
+      "stats": {
+        "enabled": true,
+        "reason": "region_default_on"
+      },
+      "heatmaps": {
+        "enabled": true,
+        "reason": "region_default_on"
+      },
+      "highlights": {
+        "enabled": true,
+        "reason": "region_default_on"
+      }
+    }
+  },
+  "video": {
+    "synthetic": true,
+    "label": "synthetic-tennis-singles-us",
+    "width_px": 1920,
+    "height_px": 1080,
+    "fps": 30,
+    "duration_s": 180.0
+  },
+  "players": [
+    {
+      "id": "A",
+      "team": "A",
+      "slot": "singles"
+    },
+    {
+      "id": "B",
+      "team": "B",
+      "slot": "singles"
+    }
+  ],
+  "court": {
+    "status": "enabled",
+    "surface": "grass",
+    "dimensions_m": {
+      "length_m": 23.77,
+      "width_m": 10.97
+    },
+    "keypoints": [
+      {
+        "name": "near_left",
+        "image": {
+          "x_px": 192.0,
+          "y_px": 993.6
+        },
+        "court": {
+          "x_m": 0.0,
+          "y_m": 0.0
+        },
+        "state": "measured",
+        "confidence": 0.9,
+        "source": "model"
+      },
+      {
+        "name": "net_left",
+        "image": null,
+        "court": null,
+        "state": "unsure",
+        "confidence": 0.2,
+        "source": "model"
+      },
+      {
+        "name": "net_right",
+        "image": null,
+        "court": null,
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "model"
+      }
+    ],
+    "fits": [
+      {
+        "id": "fit-01",
+        "point_id": "pt-01",
+        "t_s": 40.0,
+        "reason": "initial",
+        "homography": [
+          [
+            0.00714193,
+            0.0,
+            -1.37125
+          ],
+          [
+            0.0,
+            -0.0262015,
+            26.03380952
+          ],
+          [
+            0.0,
+            0.0,
+            1.0
+          ]
+        ],
+        "reprojection_error_frac": 0.005,
+        "state": "measured",
+        "confidence": 0.93,
+        "source": "physics"
+      },
+      {
+        "id": "fit-02",
+        "point_id": "pt-02",
+        "t_s": null,
+        "reason": "per_point",
+        "homography": null,
+        "reprojection_error_frac": null,
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "physics"
+      },
+      {
+        "id": "fit-03",
+        "point_id": "pt-01",
+        "t_s": null,
+        "reason": "drift",
+        "homography": null,
+        "reprojection_error_frac": null,
+        "state": "unsure",
+        "confidence": 0.3,
+        "source": "physics"
+      }
+    ],
+    "drift_events": [
+      {
+        "id": "drift-far",
+        "kind": "far_team_missing",
+        "t_start_s": 40.0,
+        "t_end_s": 48.0,
+        "point_ids": [
+          "pt-01"
+        ],
+        "drift_frac": 0.012,
+        "refit_id": "fit-01",
+        "state": "measured",
+        "confidence": 0.9,
+        "source": "model"
+      }
+    ]
+  },
+  "points": {
+    "status": "enabled",
+    "items": [
+      {
+        "id": "pt-01",
+        "index": 1,
+        "rally_id": "rly-01",
+        "t_start_s": 40.0,
+        "t_end_s": 48.0,
+        "state": "measured",
+        "confidence": 0.85,
+        "source": "model",
+        "roles": [
+          {
+            "player_id": "A",
+            "end": "near",
+            "court_side": "deuce"
+          },
+          {
+            "player_id": "B",
+            "end": "far",
+            "court_side": "ad"
+          }
+        ]
+      },
+      {
+        "id": "pt-02",
+        "index": 2,
+        "rally_id": null,
+        "t_start_s": null,
+        "t_end_s": null,
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "model",
+        "roles": []
+      },
+      {
+        "id": "pt-03",
+        "index": 3,
+        "rally_id": null,
+        "t_start_s": null,
+        "t_end_s": null,
+        "state": "unsure",
+        "confidence": 0.35,
+        "source": "model",
+        "roles": []
+      }
+    ]
+  },
+  "rallies": {
+    "status": "enabled",
+    "items": [
+      {
+        "id": "rly-01",
+        "point_id": "pt-01",
+        "t_start_s": 40.0,
+        "t_end_s": 48.0,
+        "hit_ids": [
+          "hit-01"
+        ],
+        "n_shots": {
+          "state": "measured",
+          "confidence": 0.8,
+          "source": "model",
+          "value": 1
+        },
+        "state": "measured",
+        "confidence": 0.8,
+        "source": "model"
+      },
+      {
+        "id": "rly-unsure",
+        "point_id": "pt-03",
+        "t_start_s": null,
+        "t_end_s": null,
+        "hit_ids": [],
+        "n_shots": {
+          "state": "unsure",
+          "confidence": 0.3,
+          "source": "model",
+          "value": null
+        },
+        "state": "unsure",
+        "confidence": 0.3,
+        "source": "model"
+      },
+      {
+        "id": "rly-abstain",
+        "point_id": "pt-02",
+        "t_start_s": null,
+        "t_end_s": null,
+        "hit_ids": [],
+        "n_shots": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        },
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "model"
+      }
+    ]
+  },
+  "ball": {
+    "status": "enabled",
+    "samples": [
+      {
+        "id": "ball-air",
+        "t_s": 41.0,
+        "frame": 1230,
+        "point_id": "pt-01",
+        "on_plane": false,
+        "image": {
+          "x_px": 900.0,
+          "y_px": 300.0
+        },
+        "court": null,
+        "state": "measured",
+        "confidence": 0.8,
+        "source": "model"
+      },
+      {
+        "id": "ball-floor",
+        "t_s": 42.0,
+        "frame": 1260,
+        "point_id": "pt-01",
+        "on_plane": true,
+        "image": {
+          "x_px": 800.0,
+          "y_px": 760.0
+        },
+        "court": {
+          "x_m": 4.3423,
+          "y_m": 6.1207
+        },
+        "state": "measured",
+        "confidence": 0.84,
+        "source": "physics"
+      },
+      {
+        "id": "ball-unsure",
+        "t_s": null,
+        "frame": null,
+        "point_id": null,
+        "on_plane": false,
+        "image": null,
+        "court": null,
+        "state": "unsure",
+        "confidence": 0.2,
+        "source": "model"
+      },
+      {
+        "id": "ball-abstain",
+        "t_s": null,
+        "frame": null,
+        "point_id": null,
+        "on_plane": false,
+        "image": null,
+        "court": null,
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "model"
+      }
+    ],
+    "hits": [
+      {
+        "id": "hit-01",
+        "t_s": 40.4,
+        "frame": 1212,
+        "point_id": "pt-01",
+        "player_id": "A",
+        "image": {
+          "x_px": 700.0,
+          "y_px": 640.0
+        },
+        "court": null,
+        "state": "measured",
+        "confidence": 0.8,
+        "source": "model"
+      },
+      {
+        "id": "hit-unsure",
+        "t_s": null,
+        "frame": null,
+        "point_id": null,
+        "player_id": null,
+        "image": null,
+        "court": null,
+        "state": "unsure",
+        "confidence": 0.3,
+        "source": "model"
+      }
+    ],
+    "bounces": [
+      {
+        "id": "bnc-01",
+        "t_s": 42.0,
+        "frame": 1260,
+        "point_id": "pt-01",
+        "surface": "court",
+        "image": {
+          "x_px": 800.0,
+          "y_px": 760.0
+        },
+        "court": {
+          "x_m": 4.3423,
+          "y_m": 6.1207
+        },
+        "state": "measured",
+        "confidence": 0.86,
+        "source": "physics"
+      },
+      {
+        "id": "bnc-abstain",
+        "t_s": null,
+        "frame": null,
+        "point_id": null,
+        "surface": null,
+        "image": null,
+        "court": null,
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "physics"
+      }
+    ]
+  },
+  "line_calls": {
+    "status": "disabled",
+    "reason": "region_default_off"
+  },
+  "shots": {
+    "status": "enabled",
+    "items": [
+      {
+        "id": "sh-01",
+        "point_id": "pt-01",
+        "hit_id": "hit-01",
+        "player_id": "A",
+        "stroke": {
+          "state": "measured",
+          "confidence": 0.8,
+          "source": "model",
+          "value": "forehand"
+        },
+        "side": {
+          "state": "measured",
+          "confidence": 0.8,
+          "source": "model",
+          "value": "forehand"
+        },
+        "direction": {
+          "state": "measured",
+          "confidence": 0.7,
+          "source": "model",
+          "value": "cross_court"
+        },
+        "image": {
+          "x_px": 700.0,
+          "y_px": 640.0
+        },
+        "court": null
+      },
+      {
+        "id": "sh-unsure",
+        "point_id": "pt-03",
+        "hit_id": null,
+        "player_id": null,
+        "stroke": {
+          "state": "unsure",
+          "confidence": 0.3,
+          "source": "model",
+          "value": null
+        },
+        "side": {
+          "state": "unsure",
+          "confidence": 0.3,
+          "source": "model",
+          "value": null
+        },
+        "direction": {
+          "state": "unsure",
+          "confidence": 0.3,
+          "source": "model",
+          "value": null
+        },
+        "image": null,
+        "court": null
+      },
+      {
+        "id": "sh-abstain",
+        "point_id": "pt-02",
+        "hit_id": null,
+        "player_id": null,
+        "stroke": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        },
+        "side": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        },
+        "direction": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        },
+        "image": null,
+        "court": null
+      }
+    ]
+  },
+  "ball_speed": {
+    "status": "disabled",
+    "reason": "region_default_off"
+  },
+  "scoring": {
+    "format": {
+      "preset": "golden_point",
+      "deuce_rule": "golden_point",
+      "sets_to_win": 2,
+      "games_per_set": 6,
+      "tiebreak_at": 6,
+      "tiebreak_to": 7
+    },
+    "automatic": {
+      "status": "disabled",
+      "reason": "region_default_off"
+    },
+    "user_overrides": [
+      {
+        "id": "ov-winner",
+        "scope": "point_winner",
+        "point_id": "pt-01",
+        "value": "A",
+        "source": "user",
+        "locked": true,
+        "model_value_at_lock": null
+      },
+      {
+        "id": "ov-sets",
+        "scope": "final_sets",
+        "point_id": null,
+        "value": [
+          2,
+          0
+        ],
+        "source": "user",
+        "locked": true,
+        "model_value_at_lock": null
+      }
+    ],
+    "published": {
+      "final_sets": {
+        "state": "measured",
+        "confidence": 1.0,
+        "source": "user",
+        "value": [
+          2,
+          0
+        ],
+        "locked": true
+      },
+      "final_games": {
+        "state": "measured",
+        "confidence": 1.0,
+        "source": "user",
+        "value": [
+          0,
+          0
+        ],
+        "locked": true
+      },
+      "points": [
+        {
+          "point_id": "pt-01",
+          "winner": {
+            "state": "measured",
+            "confidence": 1.0,
+            "source": "user",
+            "value": "A",
+            "locked": true
+          },
+          "server_team": {
+            "state": "measured",
+            "confidence": 1.0,
+            "source": "user",
+            "value": "A",
+            "locked": true
+          },
+          "server_player_id": {
+            "state": "measured",
+            "confidence": 1.0,
+            "source": "user",
+            "value": "A",
+            "locked": true
+          },
+          "before": {
+            "sets": [
+              1,
+              0
+            ],
+            "games": [
+              6,
+              6
+            ],
+            "points": [
+              6,
+              5
+            ],
+            "call": "6-5",
+            "server_team": "A",
+            "serve_side": "ad",
+            "tiebreak": true,
+            "deciding_point": null,
+            "deuce_index": 0,
+            "advantage_team": null,
+            "game_point": false,
+            "break_point": false,
+            "set_point": true,
+            "match_point": true,
+            "done": false,
+            "state": "measured",
+            "confidence": 0.92,
+            "source": "user",
+            "locked": true
+          },
+          "after": {
+            "sets": [
+              2,
+              0
+            ],
+            "games": [
+              0,
+              0
+            ],
+            "points": [
+              0,
+              0
+            ],
+            "call": "0-0",
+            "server_team": "B",
+            "serve_side": null,
+            "tiebreak": false,
+            "deciding_point": null,
+            "deuce_index": 0,
+            "advantage_team": null,
+            "game_point": false,
+            "break_point": false,
+            "set_point": false,
+            "match_point": false,
+            "done": true,
+            "state": "measured",
+            "confidence": 0.92,
+            "source": "user",
+            "locked": true
+          }
+        },
+        {
+          "point_id": "pt-02",
+          "winner": {
+            "state": "abstain",
+            "confidence": 0.0,
+            "source": "model",
+            "value": null,
+            "locked": false
+          },
+          "server_team": {
+            "state": "abstain",
+            "confidence": 0.0,
+            "source": "model",
+            "value": null,
+            "locked": false
+          },
+          "server_player_id": {
+            "state": "abstain",
+            "confidence": 0.0,
+            "source": "model",
+            "value": null,
+            "locked": false
+          },
+          "before": {
+            "sets": null,
+            "games": null,
+            "points": null,
+            "call": null,
+            "server_team": null,
+            "serve_side": null,
+            "tiebreak": null,
+            "deciding_point": null,
+            "deuce_index": null,
+            "advantage_team": null,
+            "game_point": null,
+            "break_point": null,
+            "set_point": null,
+            "match_point": null,
+            "done": null,
+            "state": "abstain",
+            "confidence": 0.0,
+            "source": "model",
+            "locked": false
+          },
+          "after": {
+            "sets": null,
+            "games": null,
+            "points": null,
+            "call": null,
+            "server_team": null,
+            "serve_side": null,
+            "tiebreak": null,
+            "deciding_point": null,
+            "deuce_index": null,
+            "advantage_team": null,
+            "game_point": null,
+            "break_point": null,
+            "set_point": null,
+            "match_point": null,
+            "done": null,
+            "state": "abstain",
+            "confidence": 0.0,
+            "source": "model",
+            "locked": false
+          }
+        }
+      ]
+    }
+  },
+  "stats": {
+    "status": "enabled",
+    "rally": {
+      "count": {
+        "state": "measured",
+        "confidence": 0.8,
+        "source": "model",
+        "value": 1
+      },
+      "mean_shots": {
+        "state": "unsure",
+        "confidence": 0.3,
+        "source": "model",
+        "value": null
+      },
+      "longest_shots": {
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "model",
+        "value": null
+      }
+    },
+    "players": [
+      {
+        "player_id": "A",
+        "winners": {
+          "state": "measured",
+          "confidence": 0.8,
+          "source": "model",
+          "value": 1
+        },
+        "errors": {
+          "state": "unsure",
+          "confidence": 0.2,
+          "source": "model",
+          "value": null
+        },
+        "shots": {
+          "state": "measured",
+          "confidence": 0.8,
+          "source": "model",
+          "value": 1
+        },
+        "distance_m": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        },
+        "first_serve_in_rate": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        }
+      },
+      {
+        "player_id": "B",
+        "winners": {
+          "state": "measured",
+          "confidence": 0.8,
+          "source": "model",
+          "value": 0
+        },
+        "errors": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        },
+        "shots": {
+          "state": "unsure",
+          "confidence": 0.2,
+          "source": "model",
+          "value": null
+        },
+        "distance_m": {
+          "state": "measured",
+          "confidence": 0.5,
+          "source": "physics",
+          "value": 4.0
+        },
+        "first_serve_in_rate": {
+          "state": "measured",
+          "confidence": 0.5,
+          "source": "model",
+          "value": 0.5
+        }
+      }
+    ]
+  },
+  "heatmaps": {
+    "status": "enabled",
+    "plane": "court",
+    "bin_m": {
+      "x_m": 1.0,
+      "y_m": 1.0
+    },
+    "cells": [
+      {
+        "kind": "bounce",
+        "player_id": null,
+        "ix": 2,
+        "iy": 4,
+        "count": 1,
+        "state": "measured",
+        "confidence": 0.8,
+        "source": "physics"
+      },
+      {
+        "kind": "shot_origin",
+        "player_id": "A",
+        "ix": 3,
+        "iy": 2,
+        "count": null,
+        "state": "unsure",
+        "confidence": 0.3,
+        "source": "model"
+      },
+      {
+        "kind": "player_path",
+        "player_id": null,
+        "ix": 0,
+        "iy": 0,
+        "count": null,
+        "state": "abstain",
+        "confidence": 0.0,
+        "source": "model"
+      }
+    ]
+  },
+  "highlights": {
+    "status": "enabled",
+    "items": [
+      {
+        "id": "hl-01",
+        "point_id": "pt-01",
+        "t_start_s": 40.0,
+        "t_end_s": 48.0,
+        "rank": 1,
+        "aspect": "9:16",
+        "reason": "user_star",
+        "score": {
+          "state": "measured",
+          "confidence": 0.7,
+          "source": "model",
+          "value": 0.7
+        }
+      },
+      {
+        "id": "hl-unsure",
+        "point_id": null,
+        "t_start_s": null,
+        "t_end_s": null,
+        "rank": null,
+        "aspect": null,
+        "reason": null,
+        "score": {
+          "state": "unsure",
+          "confidence": 0.2,
+          "source": "model",
+          "value": null
+        }
+      },
+      {
+        "id": "hl-abstain",
+        "point_id": null,
+        "t_start_s": null,
+        "t_end_s": null,
+        "rank": null,
+        "aspect": null,
+        "reason": null,
+        "score": {
+          "state": "abstain",
+          "confidence": 0.0,
+          "source": "model",
+          "value": null
+        }
+      }
+    ]
+  }
+}

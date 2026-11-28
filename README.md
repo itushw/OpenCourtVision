@@ -1,8 +1,46 @@
 # OpenCourtVision
 
-Multimodal tools that fuse **audio and vision** to turn a fixed-camera tennis match recording (phone on the fence,
-SwingVision-style setups, or any 4K camera) into the outputs below. No single signal is trusted on its own: hits, bounces,
-point boundaries and labels are only *verified* when independent audio and visual evidence agree (see the verify gate).
+Vamos is an app that turns a tennis or padel match you film from the fence into three things: the points, a score, and a highlight reel. OpenCourtVision is the engine under that app. You record on a phone. The engine listens for hits, follows the ball when you give it a model, and cuts the quiet parts out. The free core runs on the device. You do not upload the video to try it.
+
+This tree is the private development repo. The licence file on this branch is MIT, copyright Antony Vo. A public mirror (`voantony/opencourtvision-oss`) still says AGPL. That mismatch is a blocker, not a release. Do not treat this branch as published. The audit and the exclude list are in [docs/OPEN-SOURCE-CHECKLIST.md](docs/OPEN-SOURCE-CHECKLIST.md).
+
+## What Vamos is
+
+Someone sets a phone where it can see the court and hits record. Vamos later hands back:
+
+1. The points, with the warm-up and the standing-around time trimmed.
+2. A score. Spoken calls and the picture can both feed it. Where the country switch is off, the engine does not invent the score. A score a person typed is kept.
+3. A highlight reel, including a vertical cut for a phone.
+
+Line calls, automatic scoring, and ball speed stay behind the switches in `opencourtvision/policy.py`. In the US, and when the region is missing or is not a current EU country, those three are off and the stage is not run. Spain and the other EU countries default them on. 3D outputs and sending frames to a second device stay off everywhere. Nothing in this branch flips those switches. The older storefront profiles (`opencourtvision/editloop/build.py`) and the whole-match decoder gate (`opencourtvision/scoring/region_config.py`) are separate and are also left as they are.
+
+Cloud storage, coach tools, club licences, and premium highlight styles are the paid product. They are not part of the open engine. The teacher that builds training labels, the trained weights, and private match footage stay private too.
+
+## How it is built
+
+The engine is a pipeline. Each stage reads plain data and writes plain data. A later stage does not have to trust an earlier one: a hit, a bounce, or a label is only treated as verified when two signals agree.
+
+1. **Sound.** The video's audio is read at 16 kHz. Hits are short bursts in the band a ball makes. Rallies are groups of hits. Warm-up is the long stretch of hitting before the first serve.
+2. **Picture.** The ball tracker looks in a small window it predicted, and only then asks a model to find the ball again. Players and pose are optional. Models are files you already have. `models/registry.yaml` names them and their licences. `opencourtvision.models.prepare` loads a local path. It does not download.
+3. **Score.** The rules of the sport replay the point winners. Spoken score calls are one input. In a country where automatic scoring is off, that stage is skipped. A manual final score can still place the changeovers.
+4. **Cuts.** Point segments snap to keyframes and are copied without re-encoding. Highlights pick long rallies and loud reactions.
+5. **Reel.** A 9:16 crop can follow the ball. That part is still in progress.
+
+```mermaid
+flowchart LR
+    V[match video] --> A[sound: hits and rallies]
+    A --> M[warm-up ends, match starts]
+    A --> S[score, if the country switch is on]
+    M --> R[keyframe cuts]
+    R --> H[highlights and reel]
+    S --> H
+```
+
+The package map and the commands are below. Synthetic clips in `examples/match_report_v2/` are the fixtures a clean machine uses. They are invented. `make dev` installs the package and runs those tests. It does not need a match file.
+
+## What the tools do
+
+No single signal is trusted on its own: hits, bounces, point boundaries and labels are only *verified* when independent audio and visual evidence agree (see the verify gate).
 
 - **Point detection (audio + vision)**: ball-hit transients in the 1.5–6 kHz band fused with ball tracking, wrist-speed peaks and player movement; a point ends only when the signals agree it is over.
 - **Automatic warmup / match-start detection**: finds where the continuous warmup hitting ends and the first serve starts.
@@ -19,11 +57,10 @@ Everything runs locally. The primary target is Apple Silicon (developed on an M2
 ## Quickstart
 
 ```bash
-git clone https://github.com/voantony/OpenCourtVision   # private repo, access required
+git clone https://github.com/voantony/OpenCourtVision   # private development repo
 cd OpenCourtVision
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[reel,dev]"          # add ".[stt]" on Apple Silicon for callout transcription
-python benchmarks/run_eval.py         # generates synthetic clips and runs the detection benchmark
+make dev                               # venv, install, synthetic MatchReport v2 tests only
+python benchmarks/run_eval.py          # optional: synthetic audio clips, needs ffmpeg
 ocv-swingcut path/to/match.mp4 --final "6-4 6-3" --work work/ --story --render exports/
 ```
 
@@ -247,7 +284,9 @@ See [ROADMAP.md](ROADMAP.md). Third-party licences: [THIRD_PARTY_NOTICES.md](THI
 
 ## Contributing
 
-Internal development guide: [CONTRIBUTING.md](CONTRIBUTING.md). Security issues: [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Starter issues are drafted in [docs/good-first-issues.md](docs/good-first-issues.md). They are not opened on GitHub from this branch.
+
+Sign off commits with `Signed-off-by`. Do not add an AGPL dependency. Do not commit footage, labels from a real match, weights, or a face. Security issues go to the address in [SECURITY.md](SECURITY.md), not into a public issue.
 
 ## Contact
 
@@ -255,4 +294,6 @@ Antony Vo, antonyvo@mail.grokbot.com
 
 ## License
 
-Proprietary. Copyright (c) 2026 Antony Vo. All rights reserved. See [LICENSE](LICENSE).
+MIT. Copyright (c) 2026 Antony Vo. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Third-party code keeps its own licence. The SIL OFL fonts are not relicensed as MIT. AGPL models are refused by the registry. The public mirror at `voantony/opencourtvision-oss` is still AGPL and is not this licence.

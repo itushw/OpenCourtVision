@@ -1,6 +1,6 @@
 # Third-party notices
 
-OpenCourtVision is proprietary. Third-party source code in this repository is limited to the permissively licensed
+OpenCourtVision on this branch is MIT (`LICENSE`). Third-party source code in this repository is limited to the permissively licensed
 items under "Vendored or ported code" below, each with its licence text alongside. Everything else is either an
 optional runtime dependency (installed by the user, not redistributed) or a publication/project whose ideas were
 reimplemented independently.

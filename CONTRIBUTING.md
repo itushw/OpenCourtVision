@@ -1,41 +1,63 @@
-# OpenCourtVision development guide (internal)
+# Contributing to OpenCourtVision
 
-OpenCourtVision is a private, proprietary project. This guide covers setup, style, tests, the eval, and the PR process for people with repo access.
+The engine is MIT, copyright Antony Vo. Issues and pull requests use GitHub. This file is the agreement for people who send code.
 
 ## Dev setup
 
+On a clean machine, with no match footage:
+
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e ".[reel,dev]"      # on Apple Silicon also: pip install -e ".[stt]"
-ffmpeg -version                    # needs ffmpeg/ffprobe (static build in ~/bin recommended; see README)
+make dev
 ```
+
+That creates `.venv`, installs the package with the `dev` extra, and runs the synthetic MatchReport v2 tests, the country-switch tests, and the model-registry tests. Those fixtures are invented. They live in `examples/match_report_v2/`. Do not point the tests at a private match.
+
+`.devcontainer/devcontainer.json` runs the same command after the container is created.
+
+You need Python 3.10+. The full suite (`python -m pytest -q`) also wants ffmpeg. The `make dev` path does not.
+
+## What you may change
+
+- Bug fixes and small features with a test.
+- Docs, including the starter issues in `docs/good-first-issues.md`.
+- A new model row in `models/registry.yaml` only when the code licence is MIT, Apache-2.0, or BSD, and the weights are the same or are left as bring-your-own with `public_bundle: false`.
+
+## What you may not change
+
+- Do not add a dependency whose licence is AGPL, GPL, SSPL, or non-commercial. Ultralytics, BoxMOT, keypoint-MoSeq, and MonoTrack stay out.
+- Do not weaken the country switches. `opencourtvision/policy.py` keeps line calls, automatic scoring, and ball speed off in the US and when the region is unknown. `outputs_3d` and `frame_push` stay off everywhere. `opencourtvision/scoring/region_config.py` and `opencourtvision/editloop/build.py` stay as they are unless a maintainer asks for a change and says which country moves.
+- Do not commit private footage, frames, session dumps, `gold/` data, `*.labels.json`, `point_labels_*.json`, teacher outputs, or weight files (`.pt`, `.onnx`, `.task`, `.safetensors`).
+- Do not commit face crops, face embeddings, biometric templates, real names of people on court, or a personal home path (`/Users/...`, `~/AI`, `~/VamosFootage` as a committed default for a new file). Use `$OCV_DATA` or a relative path.
+- Do not commit a secret. Tokens, keys, and `.env` files stay out. `deploy/.env.example` style placeholders belong in a private deploy repo.
+
+## Developer Certificate of Origin
+
+Every commit must end with a `Signed-off-by` line:
+
+```
+Signed-off-by: Your Name <you@example.com>
+```
+
+That is the [Developer Certificate of Origin](https://developercertificate.org/) version 1.1. You certify that you wrote the change, or that you have the right to submit it under the MIT licence, and that you are allowed to send it. A pull request without the trailer is not merged.
+
+Git can add the line for you:
+
+```bash
+git commit -s
+```
+
+## Pull requests
+
+1. Open or pick an issue. Drafts live in `docs/good-first-issues.md`. For a larger change, describe the approach first.
+2. Branch from `main`. Keep the pull request focused.
+3. `ruff check .` and `make dev` pass. If you changed detection, also paste `python benchmarks/run_eval.py` output. That benchmark uses synthetic clips only.
+4. Fill in the pull request template, including the DCO checkbox.
+5. A maintainer reviews it. We squash-merge.
 
 ## Code style
 
-- Python 3.10+, `ruff check .` must pass (config in `pyproject.toml`).
-- Keep stages small and functional. Each stage takes plain data (lists of dicts, numpy arrays) and returns plain data. CLIs stay thin and the logic lives in the package.
-- No hardcoded personal paths, names, or match data. Use CLI args, env vars (`OCV_*`) or config files.
-- Never commit footage, audio, model weights, or pipeline outputs (see `.gitignore`). Tests and benchmarks use synthetic clips only.
-- If you change behaviour, update the README and the benchmark numbers in it.
-
-## Tests and the eval
-
-```bash
-python -m pytest -q                         # unit + end-to-end tests on synthetic clips (~15 s)
-python benchmarks/make_samples.py           # (re)generate benchmarks/data/ and ground truth
-python benchmarks/run_eval.py --json out.json
-```
-
-Detection changes should include before/after `run_eval.py` output in the PR. To add a benchmark scenario, add it
-to `opencourtvision/synthetic.py` (`scenario()` and `SCENARIOS`) and commit its ground-truth JSON.
-
-## PR process
-
-1. Open or pick an issue (seeded ideas live in `.github/ISSUE_SEED/`). For bigger changes, discuss the approach first.
-2. Branch from `main`, keep PRs focused, and write clear commit messages.
-3. Make sure `ruff check .` and `pytest` pass, and include the eval output if detection changed.
-4. Fill in the PR template. A maintainer reviews it, and we squash-merge.
+Python 3.10+. `ruff check .` uses the config in `pyproject.toml`. Stages take plain data and return plain data. CLIs stay thin.
 
 ## Contact
 
-Questions: antonyvo@mail.grokbot.com.
+Questions: antonyvo@mail.grokbot.com. Security issues go to that address too, not to a public issue. See `SECURITY.md`.

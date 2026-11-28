@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Security issue
-    url: https://github.com/vokain/OpenCourtVision/blob/main/SECURITY.md
-    about: Please report security issues privately by email (see SECURITY.md).
+    url: https://github.com/voantony/OpenCourtVision/blob/main/SECURITY.md
+    about: Report security issues by email. See SECURITY.md. Do not attach footage or labels.

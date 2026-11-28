@@ -1,0 +1,5337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:vamos:schema:match_report_v2",
+  "title": "MatchReport v2",
+  "description": "One-shot tennis or padel report (vamos.match_report.v2). Sibling of vamos.match_result.v1.1, which analyze() still returns. Image-plane pixels and court-plane metres only. Players are anonymous slot ids. Every published number is measured, unsure, or abstain, and unsure or abstain stores null rather than a guess.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "schema_version",
+    "report_id",
+    "created_at",
+    "sport",
+    "discipline",
+    "compat",
+    "models",
+    "region",
+    "video",
+    "players",
+    "court",
+    "points",
+    "rallies",
+    "ball",
+    "shots",
+    "scoring",
+    "stats",
+    "heatmaps",
+    "highlights"
+  ],
+  "$defs": {
+    "honesty": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ],
+            "not": {
+              "required": [
+                "value"
+              ],
+              "properties": {
+                "value": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "score_lock": {
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "user"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "locked": {
+                "const": true
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "source": {
+                "const": "model"
+              }
+            },
+            "required": [
+              "source"
+            ]
+          },
+          "then": {
+            "properties": {
+              "locked": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "image_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x_px",
+        "y_px"
+      ],
+      "properties": {
+        "x_px": {
+          "type": "number",
+          "minimum": 0
+        },
+        "y_px": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "description": "Image plane, pixels from the top-left of the frame. No z."
+    },
+    "court_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "x_m",
+        "y_m"
+      ],
+      "properties": {
+        "x_m": {
+          "type": "number"
+        },
+        "y_m": {
+          "type": "number"
+        }
+      },
+      "description": "Court plane in metres. Origin is the near-left corner. +x runs toward the near-right sideline, +y toward the far baseline. Populated only when the point lies on that plane."
+    },
+    "homography": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "items": {
+          "type": "number"
+        }
+      },
+      "description": "Row-major 3x3 homography from image pixels to court-plane metres. A 2D to 2D map, not a camera matrix."
+    },
+    "score_pair": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "description": "[team A, team B]"
+    },
+    "player_id": {
+      "type": "string",
+      "pattern": "^[AB](_(deuce|ad))?$"
+    },
+    "feature_flag": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "reason"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "reason": {
+          "enum": [
+            "region_default_on",
+            "region_default_off"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": true
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": "region_default_on"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "enabled": {
+                "const": false
+              }
+            },
+            "required": [
+              "enabled"
+            ]
+          },
+          "then": {
+            "properties": {
+              "reason": {
+                "const": "region_default_off"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "integer_obs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "number_obs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rate_obs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "speed_obs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "physics"
+          ]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "number",
+                "exclusiveMinimum": 0,
+                "maximum": 260
+              }
+            }
+          }
+        }
+      ]
+    },
+    "stroke_obs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model"
+          ]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "enum": [
+                  "forehand",
+                  "backhand",
+                  "serve",
+                  "second_serve",
+                  "return",
+                  "volley",
+                  "overhead",
+                  "lob",
+                  "smash",
+                  "swing",
+                  "bandeja",
+                  "vibora",
+                  "wall_exit"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "side_obs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model"
+          ]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "enum": [
+                  "forehand",
+                  "backhand"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "direction_obs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model"
+          ]
+        },
+        "value": true
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "enum": [
+                  "T",
+                  "body",
+                  "wide",
+                  "cross_court",
+                  "down_the_line",
+                  "inside_in",
+                  "inside_out"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "team_cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value",
+        "locked"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "user"
+          ]
+        },
+        "value": true,
+        "locked": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "user"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "model"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "enum": [
+                  "A",
+                  "B"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "player_cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value",
+        "locked"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "user"
+          ]
+        },
+        "value": true,
+        "locked": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "user"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "model"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^[AB](_(deuce|ad))?$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "pair_cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "confidence",
+        "source",
+        "value",
+        "locked"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "user"
+          ]
+        },
+        "value": true,
+        "locked": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              },
+              "then": {
+                "required": [
+                  "value"
+                ],
+                "not": {
+                  "required": [
+                    "value"
+                  ],
+                  "properties": {
+                    "value": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "user"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "model"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/score_pair"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "score_snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sets",
+        "games",
+        "points",
+        "call",
+        "server_team",
+        "serve_side",
+        "tiebreak",
+        "deciding_point",
+        "deuce_index",
+        "advantage_team",
+        "game_point",
+        "break_point",
+        "set_point",
+        "match_point",
+        "done",
+        "state",
+        "confidence",
+        "source",
+        "locked"
+      ],
+      "properties": {
+        "sets": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/score_pair"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "games": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/score_pair"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "points": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/score_pair"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "call": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "server_team": {
+          "enum": [
+            "A",
+            "B",
+            null
+          ]
+        },
+        "serve_side": {
+          "enum": [
+            "deuce",
+            "ad",
+            null
+          ]
+        },
+        "tiebreak": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "deciding_point": {
+          "enum": [
+            "golden_point",
+            "star_point",
+            null
+          ]
+        },
+        "deuce_index": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "advantage_team": {
+          "enum": [
+            "A",
+            "B",
+            null
+          ]
+        },
+        "game_point": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "break_point": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "set_point": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "match_point": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "done": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "user"
+          ]
+        },
+        "locked": {
+          "type": "boolean"
+        }
+      },
+      "allOf": [
+        {
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "user"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": true
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "source": {
+                    "const": "model"
+                  }
+                },
+                "required": [
+                  "source"
+                ]
+              },
+              "then": {
+                "properties": {
+                  "locked": {
+                    "const": false
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sets": {
+                "$ref": "#/$defs/score_pair"
+              },
+              "games": {
+                "$ref": "#/$defs/score_pair"
+              },
+              "points": {
+                "$ref": "#/$defs/score_pair"
+              },
+              "call": {
+                "type": "string",
+                "minLength": 1
+              },
+              "server_team": {
+                "enum": [
+                  "A",
+                  "B"
+                ]
+              },
+              "serve_side": {
+                "enum": [
+                  "deuce",
+                  "ad",
+                  null
+                ]
+              },
+              "tiebreak": {
+                "type": "boolean"
+              },
+              "deciding_point": {
+                "enum": [
+                  "golden_point",
+                  "star_point",
+                  null
+                ]
+              },
+              "deuce_index": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "advantage_team": {
+                "enum": [
+                  "A",
+                  "B",
+                  null
+                ]
+              },
+              "game_point": {
+                "type": "boolean"
+              },
+              "break_point": {
+                "type": "boolean"
+              },
+              "set_point": {
+                "type": "boolean"
+              },
+              "match_point": {
+                "type": "boolean"
+              },
+              "done": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "sets": {
+                "type": "null"
+              },
+              "games": {
+                "type": "null"
+              },
+              "points": {
+                "type": "null"
+              },
+              "call": {
+                "type": "null"
+              },
+              "server_team": {
+                "type": "null"
+              },
+              "serve_side": {
+                "type": "null"
+              },
+              "tiebreak": {
+                "type": "null"
+              },
+              "deciding_point": {
+                "type": "null"
+              },
+              "deuce_index": {
+                "type": "null"
+              },
+              "advantage_team": {
+                "type": "null"
+              },
+              "game_point": {
+                "type": "null"
+              },
+              "break_point": {
+                "type": "null"
+              },
+              "set_point": {
+                "type": "null"
+              },
+              "match_point": {
+                "type": "null"
+              },
+              "done": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "score_point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "point_id",
+        "winner",
+        "server_team",
+        "server_player_id",
+        "before",
+        "after"
+      ],
+      "properties": {
+        "point_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "winner": {
+          "$ref": "#/$defs/team_cell"
+        },
+        "server_team": {
+          "$ref": "#/$defs/team_cell"
+        },
+        "server_player_id": {
+          "$ref": "#/$defs/player_cell"
+        },
+        "before": {
+          "$ref": "#/$defs/score_snapshot"
+        },
+        "after": {
+          "$ref": "#/$defs/score_snapshot"
+        }
+      }
+    },
+    "model_score_point": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/score_point"
+        },
+        {
+          "properties": {
+            "winner": {
+              "properties": {
+                "source": {
+                  "const": "model"
+                },
+                "locked": {
+                  "const": false
+                }
+              },
+              "required": [
+                "source",
+                "locked"
+              ]
+            },
+            "server_team": {
+              "properties": {
+                "source": {
+                  "const": "model"
+                },
+                "locked": {
+                  "const": false
+                }
+              },
+              "required": [
+                "source",
+                "locked"
+              ]
+            },
+            "server_player_id": {
+              "properties": {
+                "source": {
+                  "const": "model"
+                },
+                "locked": {
+                  "const": false
+                }
+              },
+              "required": [
+                "source",
+                "locked"
+              ]
+            },
+            "before": {
+              "properties": {
+                "source": {
+                  "const": "model"
+                },
+                "locked": {
+                  "const": false
+                }
+              },
+              "required": [
+                "source",
+                "locked"
+              ]
+            },
+            "after": {
+              "properties": {
+                "source": {
+                  "const": "model"
+                },
+                "locked": {
+                  "const": false
+                }
+              },
+              "required": [
+                "source",
+                "locked"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "published_score": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "final_sets",
+        "final_games",
+        "points"
+      ],
+      "properties": {
+        "final_sets": {
+          "$ref": "#/$defs/pair_cell"
+        },
+        "final_games": {
+          "$ref": "#/$defs/pair_cell"
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/score_point"
+          }
+        }
+      },
+      "description": "The score the product shows. Locked user cells win over the model trace in scoring.automatic."
+    },
+    "published_no_model_measured": {
+      "type": "object",
+      "properties": {
+        "final_sets": {
+          "not": {
+            "required": [
+              "source",
+              "state"
+            ],
+            "properties": {
+              "source": {
+                "const": "model"
+              },
+              "state": {
+                "const": "measured"
+              }
+            }
+          }
+        },
+        "final_games": {
+          "not": {
+            "required": [
+              "source",
+              "state"
+            ],
+            "properties": {
+              "source": {
+                "const": "model"
+              },
+              "state": {
+                "const": "measured"
+              }
+            }
+          }
+        },
+        "points": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "winner": {
+                "not": {
+                  "required": [
+                    "source",
+                    "state"
+                  ],
+                  "properties": {
+                    "source": {
+                      "const": "model"
+                    },
+                    "state": {
+                      "const": "measured"
+                    }
+                  }
+                }
+              },
+              "server_team": {
+                "not": {
+                  "required": [
+                    "source",
+                    "state"
+                  ],
+                  "properties": {
+                    "source": {
+                      "const": "model"
+                    },
+                    "state": {
+                      "const": "measured"
+                    }
+                  }
+                }
+              },
+              "server_player_id": {
+                "not": {
+                  "required": [
+                    "source",
+                    "state"
+                  ],
+                  "properties": {
+                    "source": {
+                      "const": "model"
+                    },
+                    "state": {
+                      "const": "measured"
+                    }
+                  }
+                }
+              },
+              "before": {
+                "not": {
+                  "required": [
+                    "source",
+                    "state"
+                  ],
+                  "properties": {
+                    "source": {
+                      "const": "model"
+                    },
+                    "state": {
+                      "const": "measured"
+                    }
+                  }
+                }
+              },
+              "after": {
+                "not": {
+                  "required": [
+                    "source",
+                    "state"
+                  ],
+                  "properties": {
+                    "source": {
+                      "const": "model"
+                    },
+                    "state": {
+                      "const": "measured"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "automatic_scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "final_sets",
+        "final_games",
+        "points"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "final_sets": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/pair_cell"
+            },
+            {
+              "properties": {
+                "source": {
+                  "const": "model"
+                },
+                "locked": {
+                  "const": false
+                }
+              },
+              "required": [
+                "source",
+                "locked"
+              ]
+            }
+          ]
+        },
+        "final_games": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/pair_cell"
+            },
+            {
+              "properties": {
+                "source": {
+                  "const": "model"
+                },
+                "locked": {
+                  "const": false
+                }
+              },
+              "required": [
+                "source",
+                "locked"
+              ]
+            }
+          ]
+        },
+        "points": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/model_score_point"
+          }
+        }
+      },
+      "description": "Model trace only. Never the score the UI shows when a user lock exists."
+    },
+    "disabled_section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "const": "disabled"
+        },
+        "reason": {
+          "const": "region_default_off"
+        }
+      },
+      "description": "The stage did not run. No invented measurements."
+    },
+    "user_override": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "scope",
+        "point_id",
+        "value",
+        "source",
+        "locked",
+        "model_value_at_lock"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope": {
+          "enum": [
+            "point_winner",
+            "server",
+            "final_sets",
+            "final_games"
+          ]
+        },
+        "point_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "value": true,
+        "source": {
+          "const": "user"
+        },
+        "locked": {
+          "const": true
+        },
+        "model_value_at_lock": true
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "point_winner",
+                  "server"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "point_id": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "final_sets",
+                  "final_games"
+                ]
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "point_id": {
+                "type": "null"
+              },
+              "value": {
+                "$ref": "#/$defs/score_pair"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "point_winner"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "enum": [
+                  "A",
+                  "B"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "const": "server"
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "value": {
+                "type": "string",
+                "pattern": "^[AB](_(deuce|ad))?$"
+              }
+            }
+          }
+        }
+      ],
+      "description": "A user score lock. source is always user and locked is always true. A later model pass must copy this object through unchanged."
+    },
+    "role": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "player_id",
+        "end",
+        "court_side"
+      ],
+      "properties": {
+        "player_id": {
+          "type": "string",
+          "pattern": "^[AB](_(deuce|ad))?$"
+        },
+        "end": {
+          "enum": [
+            "near",
+            "far"
+          ]
+        },
+        "court_side": {
+          "enum": [
+            "deuce",
+            "ad"
+          ]
+        }
+      }
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "team",
+        "slot"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[AB](_(deuce|ad))?$"
+        },
+        "team": {
+          "enum": [
+            "A",
+            "B"
+          ]
+        },
+        "slot": {
+          "enum": [
+            "singles",
+            "deuce",
+            "ad"
+          ]
+        }
+      }
+    },
+    "model_ref": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "version",
+        "role"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9-]{1,64}$"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9][A-Za-z0-9._+-]{0,32}$"
+        },
+        "role": {
+          "enum": [
+            "court",
+            "ball",
+            "player",
+            "shot",
+            "segment",
+            "highlight"
+          ]
+        }
+      },
+      "description": "Registry name and version only. No weight path, URL, or file hash."
+    },
+    "keypoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "image",
+        "court",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "image": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/image_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "court": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/court_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "image": {
+                "$ref": "#/$defs/image_point"
+              },
+              "court": {
+                "$ref": "#/$defs/court_point"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "image": {
+                "type": "null"
+              },
+              "court": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "court_fit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "point_id",
+        "t_s",
+        "reason",
+        "homography",
+        "reprojection_error_frac",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "t_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reason": {
+          "enum": [
+            "initial",
+            "per_point",
+            "drift"
+          ]
+        },
+        "homography": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/homography"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reprojection_error_frac": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "number"
+              },
+              "homography": {
+                "$ref": "#/$defs/homography"
+              },
+              "reprojection_error_frac": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "null"
+              },
+              "homography": {
+                "type": "null"
+              },
+              "reprojection_error_frac": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drift_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "t_start_s",
+        "t_end_s",
+        "point_ids",
+        "drift_frac",
+        "refit_id",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "camera_moved",
+            "court_cut_off",
+            "corner_out",
+            "far_team_missing"
+          ]
+        },
+        "t_start_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "t_end_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "point_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "drift_frac": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "refit_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_start_s": {
+                "type": "number"
+              },
+              "t_end_s": {
+                "type": "number"
+              },
+              "drift_frac": {
+                "type": "number"
+              },
+              "refit_id": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_start_s": {
+                "type": "null"
+              },
+              "t_end_s": {
+                "type": "null"
+              },
+              "drift_frac": {
+                "type": "null"
+              },
+              "refit_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "point": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "index",
+        "rally_id",
+        "t_start_s",
+        "t_end_s",
+        "state",
+        "confidence",
+        "source",
+        "roles"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "rally_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "t_start_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "t_end_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model"
+          ]
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/role"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_start_s": {
+                "type": "number"
+              },
+              "t_end_s": {
+                "type": "number"
+              },
+              "rally_id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "roles"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_start_s": {
+                "type": "null"
+              },
+              "t_end_s": {
+                "type": "null"
+              },
+              "rally_id": {
+                "type": "null"
+              },
+              "roles": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "rally": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "point_id",
+        "t_start_s",
+        "t_end_s",
+        "hit_ids",
+        "n_shots",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "t_start_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "t_end_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "hit_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "n_shots": {
+          "$ref": "#/$defs/integer_obs"
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_start_s": {
+                "type": "number"
+              },
+              "t_end_s": {
+                "type": "number"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_start_s": {
+                "type": "null"
+              },
+              "t_end_s": {
+                "type": "null"
+              },
+              "hit_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ball_sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "t_s",
+        "frame",
+        "point_id",
+        "on_plane",
+        "image",
+        "court",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "t_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "frame": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "point_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "on_plane": {
+          "type": "boolean"
+        },
+        "image": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/image_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "court": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/court_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "number"
+              },
+              "frame": {
+                "type": "integer"
+              },
+              "point_id": {
+                "type": "string"
+              },
+              "image": {
+                "$ref": "#/$defs/image_point"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "state",
+              "on_plane"
+            ],
+            "properties": {
+              "state": {
+                "const": "measured"
+              },
+              "on_plane": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "court": {
+                "$ref": "#/$defs/court_point"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "state",
+              "on_plane"
+            ],
+            "properties": {
+              "state": {
+                "const": "measured"
+              },
+              "on_plane": {
+                "const": false
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "court": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "null"
+              },
+              "frame": {
+                "type": "null"
+              },
+              "point_id": {
+                "type": "null"
+              },
+              "image": {
+                "type": "null"
+              },
+              "court": {
+                "type": "null"
+              },
+              "on_plane": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "hit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "t_s",
+        "frame",
+        "point_id",
+        "player_id",
+        "image",
+        "court",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "t_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "frame": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "point_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "player_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[AB](_(deuce|ad))?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "image": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/image_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "court": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/court_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "number"
+              },
+              "frame": {
+                "type": "integer"
+              },
+              "point_id": {
+                "type": "string"
+              },
+              "player_id": {
+                "type": "string",
+                "pattern": "^[AB](_(deuce|ad))?$"
+              },
+              "image": {
+                "$ref": "#/$defs/image_point"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "null"
+              },
+              "frame": {
+                "type": "null"
+              },
+              "point_id": {
+                "type": "null"
+              },
+              "player_id": {
+                "type": "null"
+              },
+              "image": {
+                "type": "null"
+              },
+              "court": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "bounce": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "t_s",
+        "frame",
+        "point_id",
+        "surface",
+        "image",
+        "court",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "t_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "frame": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "point_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "surface": {
+          "enum": [
+            "court",
+            "wall",
+            "glass",
+            "net",
+            null
+          ]
+        },
+        "image": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/image_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "court": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/court_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "number"
+              },
+              "frame": {
+                "type": "integer"
+              },
+              "point_id": {
+                "type": "string"
+              },
+              "surface": {
+                "enum": [
+                  "court",
+                  "wall",
+                  "glass",
+                  "net"
+                ]
+              },
+              "image": {
+                "$ref": "#/$defs/image_point"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "t_s": {
+                "type": "null"
+              },
+              "frame": {
+                "type": "null"
+              },
+              "point_id": {
+                "type": "null"
+              },
+              "surface": {
+                "type": "null"
+              },
+              "image": {
+                "type": "null"
+              },
+              "court": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "state",
+              "surface"
+            ],
+            "properties": {
+              "state": {
+                "const": "measured"
+              },
+              "surface": {
+                "enum": [
+                  "court",
+                  "net"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "court": {
+                "$ref": "#/$defs/court_point"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "state",
+              "surface"
+            ],
+            "properties": {
+              "state": {
+                "const": "measured"
+              },
+              "surface": {
+                "enum": [
+                  "wall",
+                  "glass"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "court": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "shot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "point_id",
+        "hit_id",
+        "player_id",
+        "stroke",
+        "side",
+        "direction",
+        "image",
+        "court"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hit_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "player_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[AB](_(deuce|ad))?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stroke": {
+          "$ref": "#/$defs/stroke_obs"
+        },
+        "side": {
+          "$ref": "#/$defs/side_obs"
+        },
+        "direction": {
+          "$ref": "#/$defs/direction_obs"
+        },
+        "image": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/image_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "court": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/court_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "line_call": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "point_id",
+        "bounce_id",
+        "call",
+        "band",
+        "line",
+        "distance_to_line_m",
+        "image",
+        "court",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bounce_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "call": {
+          "enum": [
+            "in",
+            "out",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "band": {
+          "enum": [
+            "clear",
+            "close",
+            "unsure_band",
+            "unobserved"
+          ]
+        },
+        "line": {
+          "enum": [
+            "baseline",
+            "sideline",
+            "service",
+            "center_service",
+            "net",
+            "wall"
+          ]
+        },
+        "distance_to_line_m": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "image": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/image_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "court": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/court_point"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "call": {
+                "enum": [
+                  "in",
+                  "out"
+                ]
+              }
+            },
+            "required": [
+              "call"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              },
+              "band": {
+                "enum": [
+                  "clear",
+                  "close"
+                ]
+              },
+              "distance_to_line_m": {
+                "type": "number"
+              },
+              "image": {
+                "$ref": "#/$defs/image_point"
+              },
+              "court": {
+                "$ref": "#/$defs/court_point"
+              },
+              "bounce_id": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "call": {
+                "const": "unsure"
+              }
+            },
+            "required": [
+              "call"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "const": "unsure"
+              },
+              "band": {
+                "const": "unsure_band"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "call": {
+                "const": "abstain"
+              }
+            },
+            "required": [
+              "call"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "const": "abstain"
+              },
+              "band": {
+                "const": "unobserved"
+              },
+              "distance_to_line_m": {
+                "type": "null"
+              },
+              "image": {
+                "type": "null"
+              },
+              "court": {
+                "type": "null"
+              },
+              "bounce_id": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "speed_sample": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "hit_id",
+        "player_id",
+        "stroke",
+        "class",
+        "kmh",
+        "withheld_reason"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hit_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "player_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[AB](_(deuce|ad))?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stroke": {
+          "oneOf": [
+            {
+              "enum": [
+                "forehand",
+                "backhand",
+                "serve",
+                "second_serve",
+                "return",
+                "volley",
+                "overhead",
+                "lob",
+                "smash",
+                "swing",
+                "bandeja",
+                "vibora",
+                "wall_exit"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "class": {
+          "enum": [
+            "serve",
+            "rally"
+          ]
+        },
+        "kmh": {
+          "$ref": "#/$defs/speed_obs"
+        },
+        "withheld_reason": {
+          "enum": [
+            "above_cap",
+            "unobserved",
+            "unsure_band",
+            null
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kmh": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            },
+            "required": [
+              "kmh"
+            ]
+          },
+          "then": {
+            "properties": {
+              "withheld_reason": {
+                "type": "null"
+              },
+              "hit_id": {
+                "type": "string"
+              },
+              "player_id": {
+                "type": "string",
+                "pattern": "^[AB](_(deuce|ad))?$"
+              },
+              "stroke": {
+                "enum": [
+                  "forehand",
+                  "backhand",
+                  "serve",
+                  "second_serve",
+                  "return",
+                  "volley",
+                  "overhead",
+                  "lob",
+                  "smash",
+                  "swing",
+                  "bandeja",
+                  "vibora",
+                  "wall_exit"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kmh": {
+                "properties": {
+                  "state": {
+                    "const": "unsure"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            },
+            "required": [
+              "kmh"
+            ]
+          },
+          "then": {
+            "properties": {
+              "withheld_reason": {
+                "const": "unsure_band"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kmh": {
+                "properties": {
+                  "state": {
+                    "const": "abstain"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            },
+            "required": [
+              "kmh"
+            ]
+          },
+          "then": {
+            "properties": {
+              "withheld_reason": {
+                "enum": [
+                  "above_cap",
+                  "unobserved"
+                ]
+              },
+              "kmh": {
+                "properties": {
+                  "value": {
+                    "type": "null"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "class",
+              "kmh"
+            ],
+            "properties": {
+              "class": {
+                "const": "rally"
+              },
+              "kmh": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "kmh": {
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "maximum": 200
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "class",
+              "kmh"
+            ],
+            "properties": {
+              "class": {
+                "const": "serve"
+              },
+              "kmh": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "kmh": {
+                "properties": {
+                  "value": {
+                    "type": "number",
+                    "maximum": 260,
+                    "exclusiveMinimum": 0
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "highlight": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "point_id",
+        "t_start_s",
+        "t_end_s",
+        "rank",
+        "aspect",
+        "reason",
+        "score"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "point_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "t_start_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "t_end_s": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "rank": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "aspect": {
+          "enum": [
+            "9:16",
+            "16:9",
+            null
+          ]
+        },
+        "reason": {
+          "enum": [
+            "long_rally",
+            "break_point",
+            "deciding_point",
+            "user_star",
+            null
+          ]
+        },
+        "score": {
+          "$ref": "#/$defs/number_obs"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "score": {
+                "properties": {
+                  "state": {
+                    "const": "measured"
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            },
+            "required": [
+              "score"
+            ]
+          },
+          "then": {
+            "properties": {
+              "point_id": {
+                "type": "string"
+              },
+              "t_start_s": {
+                "type": "number"
+              },
+              "t_end_s": {
+                "type": "number"
+              },
+              "rank": {
+                "type": "integer"
+              },
+              "aspect": {
+                "enum": [
+                  "9:16",
+                  "16:9"
+                ]
+              },
+              "reason": {
+                "enum": [
+                  "long_rally",
+                  "break_point",
+                  "deciding_point",
+                  "user_star"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "score": {
+                "properties": {
+                  "state": {
+                    "enum": [
+                      "unsure",
+                      "abstain"
+                    ]
+                  }
+                },
+                "required": [
+                  "state"
+                ]
+              }
+            },
+            "required": [
+              "score"
+            ]
+          },
+          "then": {
+            "properties": {
+              "point_id": {
+                "type": "null"
+              },
+              "t_start_s": {
+                "type": "null"
+              },
+              "t_end_s": {
+                "type": "null"
+              },
+              "rank": {
+                "type": "null"
+              },
+              "aspect": {
+                "type": "null"
+              },
+              "reason": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "heatmap_cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "player_id",
+        "ix",
+        "iy",
+        "count",
+        "state",
+        "confidence",
+        "source"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "bounce",
+            "shot_origin",
+            "player_path"
+          ]
+        },
+        "player_id": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[AB](_(deuce|ad))?$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ix": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "iy": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "state": {
+          "enum": [
+            "measured",
+            "unsure",
+            "abstain"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "source": {
+          "enum": [
+            "model",
+            "physics"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "const": "measured"
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "count": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "state": {
+                "enum": [
+                  "unsure",
+                  "abstain"
+                ]
+              }
+            },
+            "required": [
+              "state"
+            ]
+          },
+          "then": {
+            "properties": {
+              "count": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "line_calls_enabled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "calls"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/line_call"
+          }
+        }
+      }
+    },
+    "ball_speed_enabled": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "caps",
+        "samples"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "caps": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "serve_kmh",
+            "rally_kmh"
+          ],
+          "properties": {
+            "serve_kmh": {
+              "const": 260
+            },
+            "rally_kmh": {
+              "const": 200
+            }
+          },
+          "description": "Hard withhold caps from the one-shot plan. A measured value above the cap is not published, clamped, or stored."
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/speed_sample"
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "vamos.match_report.v2"
+    },
+    "schema_version": {
+      "const": "2.0.0"
+    },
+    "report_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{7,80}$"
+    },
+    "created_at": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "sport": {
+      "enum": [
+        "tennis",
+        "padel"
+      ]
+    },
+    "discipline": {
+      "enum": [
+        "singles",
+        "doubles"
+      ]
+    },
+    "compat": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "match_result_schema",
+        "relationship"
+      ],
+      "properties": {
+        "match_result_schema": {
+          "const": "vamos.match_result.v1.1"
+        },
+        "relationship": {
+          "const": "sibling"
+        }
+      }
+    },
+    "models": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/model_ref"
+      }
+    },
+    "region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "features"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[A-Z]{2}$"
+        },
+        "features": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "court",
+            "points",
+            "rallies",
+            "ball",
+            "shots",
+            "line_calls",
+            "ball_speed",
+            "automatic_scoring",
+            "stats",
+            "heatmaps",
+            "highlights"
+          ],
+          "properties": {
+            "court": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "points": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "rallies": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "ball": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "shots": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "line_calls": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "ball_speed": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "automatic_scoring": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "stats": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "heatmaps": {
+              "$ref": "#/$defs/feature_flag"
+            },
+            "highlights": {
+              "$ref": "#/$defs/feature_flag"
+            }
+          }
+        }
+      }
+    },
+    "video": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "synthetic",
+        "label",
+        "width_px",
+        "height_px",
+        "fps",
+        "duration_s"
+      ],
+      "properties": {
+        "synthetic": {
+          "type": "boolean"
+        },
+        "label": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]{2,80}$"
+        },
+        "width_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "height_px": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fps": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 120
+        },
+        "duration_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "players": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 4,
+      "items": {
+        "$ref": "#/$defs/player"
+      }
+    },
+    "court": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "surface",
+        "dimensions_m",
+        "keypoints",
+        "fits",
+        "drift_events"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "surface": {
+          "enum": [
+            "hard",
+            "clay",
+            "grass",
+            "padel_turf"
+          ]
+        },
+        "dimensions_m": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "length_m",
+            "width_m"
+          ],
+          "properties": {
+            "length_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "width_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "keypoints": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/keypoint"
+          }
+        },
+        "fits": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/court_fit"
+          }
+        },
+        "drift_events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/drift_event"
+          }
+        }
+      }
+    },
+    "points": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "items"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "items": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        }
+      }
+    },
+    "rallies": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "items"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rally"
+          }
+        }
+      }
+    },
+    "ball": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "samples",
+        "hits",
+        "bounces"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "samples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ball_sample"
+          }
+        },
+        "hits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/hit"
+          }
+        },
+        "bounces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/bounce"
+          }
+        }
+      }
+    },
+    "shots": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "items"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shot"
+          }
+        }
+      }
+    },
+    "line_calls": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/line_calls_enabled"
+        },
+        {
+          "$ref": "#/$defs/disabled_section"
+        }
+      ]
+    },
+    "ball_speed": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/ball_speed_enabled"
+        },
+        {
+          "$ref": "#/$defs/disabled_section"
+        }
+      ]
+    },
+    "scoring": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "format",
+        "user_overrides",
+        "published"
+      ],
+      "properties": {
+        "format": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "preset",
+            "deuce_rule",
+            "sets_to_win",
+            "games_per_set",
+            "tiebreak_at",
+            "tiebreak_to"
+          ],
+          "properties": {
+            "preset": {
+              "enum": [
+                "advantage",
+                "no_ad",
+                "golden_point",
+                "fip_star_point"
+              ]
+            },
+            "deuce_rule": {
+              "enum": [
+                "advantage",
+                "golden_point",
+                "star_point"
+              ]
+            },
+            "sets_to_win": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "games_per_set": {
+              "const": 6
+            },
+            "tiebreak_at": {
+              "const": 6
+            },
+            "tiebreak_to": {
+              "enum": [
+                7,
+                10
+              ]
+            }
+          }
+        },
+        "automatic": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/automatic_scoring"
+            },
+            {
+              "$ref": "#/$defs/disabled_section"
+            }
+          ]
+        },
+        "user_overrides": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/user_override"
+          }
+        },
+        "published": {
+          "$ref": "#/$defs/published_score"
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "rally",
+        "players"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "rally": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "count",
+            "mean_shots",
+            "longest_shots"
+          ],
+          "properties": {
+            "count": {
+              "$ref": "#/$defs/integer_obs"
+            },
+            "mean_shots": {
+              "$ref": "#/$defs/number_obs"
+            },
+            "longest_shots": {
+              "$ref": "#/$defs/integer_obs"
+            }
+          }
+        },
+        "players": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "player_id",
+              "winners",
+              "errors",
+              "shots",
+              "distance_m",
+              "first_serve_in_rate"
+            ],
+            "properties": {
+              "player_id": {
+                "type": "string",
+                "pattern": "^[AB](_(deuce|ad))?$"
+              },
+              "winners": {
+                "$ref": "#/$defs/integer_obs"
+              },
+              "errors": {
+                "$ref": "#/$defs/integer_obs"
+              },
+              "shots": {
+                "$ref": "#/$defs/integer_obs"
+              },
+              "distance_m": {
+                "$ref": "#/$defs/number_obs"
+              },
+              "first_serve_in_rate": {
+                "$ref": "#/$defs/rate_obs"
+              }
+            }
+          }
+        }
+      }
+    },
+    "heatmaps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "plane",
+        "bin_m",
+        "cells"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "plane": {
+          "const": "court"
+        },
+        "bin_m": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "x_m",
+            "y_m"
+          ],
+          "properties": {
+            "x_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "y_m": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          }
+        },
+        "cells": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/heatmap_cell"
+          }
+        }
+      }
+    },
+    "highlights": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "items"
+      ],
+      "properties": {
+        "status": {
+          "const": "enabled"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/highlight"
+          }
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "region"
+        ],
+        "properties": {
+          "region": {
+            "type": "object",
+            "required": [
+              "features"
+            ],
+            "properties": {
+              "features": {
+                "type": "object",
+                "required": [
+                  "line_calls"
+                ],
+                "properties": {
+                  "line_calls": {
+                    "type": "object",
+                    "required": [
+                      "enabled"
+                    ],
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "line_calls"
+        ],
+        "properties": {
+          "line_calls": {
+            "$ref": "#/$defs/line_calls_enabled"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "line_calls": {
+            "$ref": "#/$defs/disabled_section"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "region"
+        ],
+        "properties": {
+          "region": {
+            "type": "object",
+            "required": [
+              "features"
+            ],
+            "properties": {
+              "features": {
+                "type": "object",
+                "required": [
+                  "ball_speed"
+                ],
+                "properties": {
+                  "ball_speed": {
+                    "type": "object",
+                    "required": [
+                      "enabled"
+                    ],
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "ball_speed"
+        ],
+        "properties": {
+          "ball_speed": {
+            "$ref": "#/$defs/ball_speed_enabled"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "ball_speed": {
+            "$ref": "#/$defs/disabled_section"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "required": [
+          "region"
+        ],
+        "properties": {
+          "region": {
+            "type": "object",
+            "required": [
+              "features"
+            ],
+            "properties": {
+              "features": {
+                "type": "object",
+                "required": [
+                  "automatic_scoring"
+                ],
+                "properties": {
+                  "automatic_scoring": {
+                    "type": "object",
+                    "required": [
+                      "enabled"
+                    ],
+                    "properties": {
+                      "enabled": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "scoring": {
+            "required": [
+              "automatic"
+            ],
+            "properties": {
+              "automatic": {
+                "$ref": "#/$defs/automatic_scoring"
+              }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "scoring": {
+            "properties": {
+              "automatic": {
+                "$ref": "#/$defs/disabled_section"
+              },
+              "published": {
+                "$ref": "#/$defs/published_no_model_measured"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "sport": {
+            "const": "tennis"
+          }
+        },
+        "required": [
+          "sport"
+        ]
+      },
+      "then": {
+        "properties": {
+          "court": {
+            "properties": {
+              "surface": {
+                "enum": [
+                  "hard",
+                  "clay",
+                  "grass"
+                ]
+              },
+              "dimensions_m": {
+                "properties": {
+                  "length_m": {
+                    "const": 23.77
+                  },
+                  "width_m": {
+                    "const": 10.97
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "sport": {
+            "const": "padel"
+          }
+        },
+        "required": [
+          "sport"
+        ]
+      },
+      "then": {
+        "properties": {
+          "court": {
+            "properties": {
+              "surface": {
+                "const": "padel_turf"
+              },
+              "dimensions_m": {
+                "properties": {
+                  "length_m": {
+                    "const": 20
+                  },
+                  "width_m": {
+                    "const": 10
+                  }
+                }
+              }
+            }
+          },
+          "discipline": {
+            "const": "doubles"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "sport": {
+            "const": "tennis"
+          }
+        },
+        "required": [
+          "sport"
+        ]
+      },
+      "then": {
+        "properties": {
+          "shots": {
+            "properties": {
+              "items": {
+                "items": {
+                  "properties": {
+                    "stroke": {
+                      "properties": {
+                        "value": {
+                          "not": {
+                            "enum": [
+                              "bandeja",
+                              "vibora",
+                              "wall_exit"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "discipline": {
+            "const": "singles"
+          }
+        },
+        "required": [
+          "discipline"
+        ]
+      },
+      "then": {
+        "properties": {
+          "players": {
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "discipline": {
+            "const": "doubles"
+          }
+        },
+        "required": [
+          "discipline"
+        ]
+      },
+      "then": {
+        "properties": {
+          "players": {
+            "minItems": 4,
+            "maxItems": 4
+          }
+        }
+      }
+    }
+  ]
+}

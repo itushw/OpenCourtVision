@@ -54,7 +54,7 @@ truth only (no hand ID labels yet).
 
 ## Constraints
 
-- **Licences.** The project is proprietary, so no AGPL (Ultralytics YOLO / YOLO-Pose) and no non-commercial licences (keypoint-MoSeq). Pose comes from Apple Vision or Apache-2.0 (MediaPipe). Model weights are downloaded at runtime, never committed. See `THIRD_PARTY_NOTICES.md`.
+- **Licences.** The open engine on this branch is MIT (`LICENSE`). AGPL dependencies (Ultralytics YOLO / YOLO-Pose, BoxMOT) and non-commercial licences (keypoint-MoSeq) stay out of the public engine. Pose comes from Apple Vision or Apache-2.0 (MediaPipe). Weights are bring-your-own via `models/registry.yaml`, never committed. See `NOTICE` and `THIRD_PARTY_NOTICES.md`.
 - **Patents.** Get a patent check on ball tracking and line calling before any public launch (M3/M5).
 
 ## Known gaps (honest status)

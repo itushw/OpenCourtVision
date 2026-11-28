@@ -78,3 +78,13 @@ fields (and any `features` key in a correction) is unchanged: corrections carry 
 **Compatibility.** `vamos.match_result.v1.1` is additive. `from_dict` reads both `v1` and `v1.1` and returns `v1.1`;
 a v1 document has no `features` until the next `reinfer` (which recomputes them). v1 readers that ignore unknown keys keep
 working. `API_VERSION` 0.2.0.
+
+## MatchReport v2
+
+`vamos.match_report.v2` is a sibling document for one-shot analysis (`docs/match_report_v2.md`). `analyze()` and
+`reinfer()` still return `MatchResult` at `vamos.match_result.v1.1`. A client that only reads this page is unchanged.
+
+The JSON Schema (draft 2020-12) is `opencourtvision/api/schemas/match_report_v2.schema.json`. Invented fixtures for the
+report UI are in `examples/match_report_v2/`. `opencourtvision.api.match_report.apply_model_rescore` copies a locked
+user score through unchanged. Region flags at runtime come from `opencourtvision.policy` (`docs/feature_policy.md`);
+`vamos analyze --region` is the explicit setting, and a gated stage is not called.

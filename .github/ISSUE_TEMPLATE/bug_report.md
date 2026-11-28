@@ -6,6 +6,8 @@ labels: bug
 
 **What happened**
 
+Do not attach match footage, frames, labels, or names of people on court. A synthetic repro is ideal.
+
 **What you expected**
 
 **Command and versions**

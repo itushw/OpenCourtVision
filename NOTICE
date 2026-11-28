@@ -1,0 +1,65 @@
+OpenCourtVision / Vamos
+Copyright (c) 2026 Antony Vo
+
+The source of this distribution is licensed under the MIT License. See LICENSE.
+This notice is the list of third-party licences named in models/registry.yaml.
+It does not relicense those components.
+
+Contact: antonyvo@mail.grokbot.com
+
+## Models (from models/registry.yaml)
+
+| id | code licence | weights licence | public engine | bundled |
+|---|---|---|---|---|
+| tracknetv3 | MIT | unclear | yes, code only | no |
+| osnet-x1-0 | MIT | research-only | no | no |
+| rf-detr-nano | Apache-2.0 | unclear | yes, bring your own file | no |
+| mediapipe-pose | Apache-2.0 | Apache-2.0 | yes, bring your own file | no |
+| mlx-whisper | MIT | MIT | yes, bring your own directory | no |
+| yolo11-pose | AGPL-3.0 | AGPL-3.0 | no | no |
+| boxmot | AGPL-3.0 | AGPL-3.0 | no | no |
+| yastrebksv-tracknet | no-license | no-license | no | no |
+
+`opencourtvision.models.prepare` refuses every row whose public engine bit is false, and it refuses research-only, non-commercial, AGPL, GPL, and unlicensed weights. It reads a local path. It does not download.
+
+TrackNetV3 checkpoints are MIT in the upstream licence text and name "pretrained model checkpoints", but the badminton training-data licence is not stated. They stay out of the bundle. A local file is bring-your-own.
+
+OSNet weights trained on MSMT17 are research-only. The vendored `osnet.py` (MIT, Copyright (c) 2018 Kaiyang Zhou) may stay. The weights may not ship under MIT.
+
+## Vendored code that is not a registry row
+
+| Component | Upstream | Licence | Where |
+|---|---|---|---|
+| TrackNetV3 network definition | github.com/qaz812345/TrackNetV3 @ 6eda442, Copyright (c) 2024 qaz812345 | MIT | `opencourtvision/ball/_vendor/tracknetv3/` |
+| OSNet network definition | github.com/KaiyangZhou/deep-person-reid @ f8cd150, Copyright (c) 2018 Kaiyang Zhou | MIT | `opencourtvision/players/_vendor/osnet/` |
+| Bounce clean-up (ported) | github.com/philippdubach/tennis-vision @ a501953, Copyright (c) 2026 Philipp Dubach | MIT | `opencourtvision/ball/bounce.py`, `opencourtvision/ball/LICENSE.tennis-vision` |
+
+## Fonts (not relicensed)
+
+Bundled under `opencourtvision/style/presets/vamos_clean_v1/fonts/`, each with its SIL Open Font License 1.1 text:
+
+- Barlow Condensed (Black Italic, Bold, SemiBold), Google Fonts
+- Archivo Black, Google Fonts
+- JetBrains Mono (Bold, Medium), JetBrains
+
+The OFL is not MIT. The font files stay under the OFL. They are not covered by the MIT grant above.
+
+## Runtime dependencies that are not bundled
+
+numpy and scipy (BSD-3-Clause), OpenCV (Apache-2.0; some wheels also ship an FFmpeg build under LGPL, used as a separate library), PyTorch (BSD-3-Clause), MediaPipe (Apache-2.0), mlx-whisper, openpyxl, gdown, pyobjc, pytest, ruff, and jsonschema (MIT), umap-learn and scikit-learn (BSD-3-Clause), rfdetr (Apache-2.0).
+
+These can sit beside MIT code. They are not relicensed as MIT. ffmpeg on the PATH is a separate program (LGPL or GPL depending on the build the user installed). This repo does not ship ffmpeg.
+
+## Not compatible with an MIT redistribution
+
+Do not ship, and do not import from the public engine:
+
+- Ultralytics YOLO / YOLO11-pose (AGPL-3.0), including `tools/point_winner/pw_tracks.py`
+- BoxMOT (AGPL-3.0)
+- yastrebksv TrackNet, TennisProject, TennisCourtDetector, RallyClip, RallyVision (no licence)
+- keypoint-MoSeq and MonoTrack (non-commercial)
+- WASB-SBDT tennis weights trained on the unlicensed TrackNet v1 tennis set (code is MIT; weights are not cleared)
+- OSNet MSMT17 weights (research-only)
+- Private match labels, teacher pseudo-labels, and trained weights
+
+A longer table is in THIRD_PARTY_NOTICES.md.
