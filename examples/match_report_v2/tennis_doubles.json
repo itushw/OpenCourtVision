@@ -42,53 +42,7 @@
     }
   ],
   "region": {
-    "code": "ES",
-    "features": {
-      "court": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "points": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "rallies": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "ball": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "shots": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "line_calls": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "ball_speed": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "automatic_scoring": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "stats": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "heatmaps": {
-        "enabled": true,
-        "reason": "region_default_on"
-      },
-      "highlights": {
-        "enabled": true,
-        "reason": "region_default_on"
-      }
-    }
+    "code": "ES"
   },
   "video": {
     "synthetic": true,

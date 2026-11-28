@@ -10,7 +10,7 @@ On a clean machine, with no match footage:
 make dev
 ```
 
-That creates `.venv`, installs the package with the `dev` extra, and runs the synthetic MatchReport v2 tests, the country-switch tests, and the model-registry tests. Those fixtures are invented. They live in `examples/match_report_v2/`. Do not point the tests at a private match.
+That creates `.venv`, installs the package with the `dev` extra, and runs the synthetic MatchReport v2 tests and the model-registry tests. Those fixtures are invented. They live in `examples/match_report_v2/`. Do not point the tests at a private match.
 
 `.devcontainer/devcontainer.json` runs the same command after the container is created.
 
@@ -25,7 +25,7 @@ You need Python 3.10+. The full suite (`python -m pytest -q`) also wants ffmpeg.
 ## What you may not change
 
 - Do not add a dependency whose licence is AGPL, GPL, SSPL, or non-commercial. Ultralytics, BoxMOT, keypoint-MoSeq, and MonoTrack stay out.
-- Do not weaken the country switches. `opencourtvision/policy.py` keeps line calls, automatic scoring, and ball speed off in the US and when the region is unknown. `outputs_3d` and `frame_push` stay off everywhere. `opencourtvision/scoring/region_config.py` and `opencourtvision/editloop/build.py` stay as they are unless a maintainer asks for a change and says which country moves.
+- Do not add a country or region switch that turns line calls, automatic scoring, or ball speed off. Those stages run everywhere. A score a person typed stays locked.
 - Do not commit private footage, frames, session dumps, `gold/` data, `*.labels.json`, `point_labels_*.json`, teacher outputs, or weight files (`.pt`, `.onnx`, `.task`, `.safetensors`).
 - Do not commit face crops, face embeddings, biometric templates, real names of people on court, or a personal home path (`/Users/...`, `~/AI`, `~/VamosFootage` as a committed default for a new file). Use `$OCV_DATA` or a relative path.
 - Do not commit a secret. Tokens, keys, and `.env` files stay out. `deploy/.env.example` style placeholders belong in a private deploy repo.

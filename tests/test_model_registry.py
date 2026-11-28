@@ -1,15 +1,10 @@
 """Public model registry: bring-your-own files, no downloads, no copyleft weights.
-
-Also locks the one-shot country switches. US and an unknown region keep line calls,
-inferred scoring, and ball speed off. Spain keeps them on. This test does not change
-those switches.
 """
 from pathlib import Path
 
 import pytest
 
 from opencourtvision.models.registry import RegistryError, load_registry, prepare
-from opencourtvision.policy import resolve
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = ROOT / "models" / "registry.yaml"
@@ -54,20 +49,3 @@ def test_bring_your_own_local_file_only(tmp_path):
     assert got["weights"] == str(blob)
     with pytest.raises(RegistryError):
         prepare("tracknetv3", weights_path=tmp_path / "absent.pt", registry=reg)
-
-
-def test_country_gates_are_unchanged():
-    us = resolve("US")
-    unknown = resolve(None)
-    spain = resolve("ES")
-    for decision in (us, unknown):
-        assert decision.allows("line_calls") is False
-        assert decision.allows("automatic_scoring") is False
-        assert decision.allows("ball_speed") is False
-        assert decision.allows("outputs_3d") is False
-        assert decision.allows("frame_push") is False
-        assert decision.allows("manual_score") is True
-    assert spain.allows("line_calls") is True
-    assert spain.allows("automatic_scoring") is True
-    assert spain.allows("ball_speed") is True
-    assert spain.allows("outputs_3d") is False

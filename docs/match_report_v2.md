@@ -77,28 +77,11 @@ Players are anonymous slot ids. There is no name, face, embedding, portrait, or 
 
 `team` is `A` or `B`. `slot` is `singles`, `deuce`, or `ad`. The id stays on the team slot. Each measured point has `roles[]` of `{player_id, end, court_side}` where `end` is `near` or `far` (near is the end closest to the camera) and `court_side` is `deuce` or `ad`. Unsure and abstain points have an empty `roles` list and null times: the cut is not published.
 
-## Feature flags
+## Sections that always run
 
-`default_feature_flags(region)` in `opencourtvision.api.match_report` reads `opencourtvision.policy`. It is **not** the whole-match decoder country list in `scoring/region_config.py`. Those are different switches.
+Line calls, ball speed, and automatic scoring are required on every report. `status` is `enabled`. `region.code` records an ISO country and does not turn a section off. Omitting `line_calls`, `ball_speed`, or `scoring.automatic`, or marking one `disabled`, fails the schema.
 
-| Feature | US, and any region that is not Spain or an EU member state | Spain and EU member states |
-|---|---|---|
-| `line_calls` | off | on, unless a config override holds them |
-| `ball_speed` | off | on |
-| `automatic_scoring` | off | on |
-| `court`, `points`, `rallies`, `ball`, `shots`, `stats`, `heatmaps`, `highlights` | on | on |
-
-`reason` is `region_default_off` or `region_default_on`, and it has to agree with `enabled`.
-
-When a gated flag is **on**, the section is required and `status` is `enabled`. When it is **off**, the section is either omitted or:
-
-```json
-{"status": "disabled", "reason": "region_default_off"}
-```
-
-A disabled or omitted section contains no measurements. The schema rejects a measured line call, a speed sample, or a model-measured score while that flag is off. The US fixture (`tennis_singles_us.json`) uses the disabled object for all three. Deleting those three keys is also valid; the tests check both.
-
-The other sections are always present with `status: enabled`. An empty or abstaining stage still ran: it publishes unsure or abstain items, not invented numbers.
+An empty or abstaining stage still ran: it publishes unsure or abstain items, not invented numbers. The US fixture (`tennis_singles_us.json`) includes the same three sections as the others. A person can still lock a score the model would have written differently.
 
 ## Sections, in pipeline order
 
@@ -118,7 +101,7 @@ The other sections are always present with `status: enabled`. An empty or abstai
 
 ### In/out (1d)
 
-`line_calls.calls[]` when the flag is on. This is not the observation wrapper. The call itself is the result.
+`line_calls.calls[]`. This is not the observation wrapper. The call itself is the result.
 
 | `call` | `state` | `band` | `distance_to_line_m` |
 |---|---|---|---|
@@ -147,7 +130,7 @@ Padel adds `bandeja`, `vibora`, and `wall_exit`. A tennis report that uses those
 
 ### Scoring (1g)
 
-`scoring` is always present, because a person can enter a score while automatic scoring is off.
+`scoring` is always present. `automatic` is the model trace and is required. A person can still lock a cell the model would have written differently.
 
 `format.preset` is `advantage`, `no_ad`, `golden_point`, or `fip_star_point`. `deuce_rule` is `advantage`, `golden_point`, or `star_point`. `games_per_set` and `tiebreak_at` are 6. `tiebreak_to` is 7 or 10. `sets_to_win` is the match length (fixtures use 2).
 
@@ -158,7 +141,7 @@ Padel adds `bandeja`, `vibora`, and `wall_exit`. A tennis report that uses those
 | `user` | `true` (required) | Nobody in the model. A rescore copies the cell through. |
 | `model` | `false` (required) | The next model pass, unless a user lock replaces it. |
 
-`user_overrides[]` records the lock itself: `source` is `user`, `locked` is `true`, `scope` is `point_winner`, `server`, `final_sets`, or `final_games`, and `model_value_at_lock` is what the model had said (`null` when the model was not allowed to score). Point scopes name a `point_id`. Final scopes set `point_id` to null. A producer copies this array byte for byte across a rescore.
+`user_overrides[]` records the lock itself: `source` is `user`, `locked` is `true`, `scope` is `point_winner`, `server`, `final_sets`, or `final_games`, and `model_value_at_lock` is what the model had said. Point scopes name a `point_id`. Final scopes set `point_id` to null. A producer copies this array byte for byte across a rescore.
 
 `opencourtvision.api.match_report.apply_model_rescore(scoring, updates)` is that copy. A user cell is returned unchanged. A model payload with `source: user` or `locked: true` raises `LockedScoreError`. The input scoring object is not mutated.
 
@@ -168,7 +151,7 @@ Each scored point has `winner`, `server_team`, `server_player_id`, `before`, and
 
 `deciding_point` is `golden_point`, `star_point`, or null. Tennis no-ad uses `golden_point` because that is the rules engine's deuce rule; the on-court caption can still say "deciding point". On a golden point or a Star Point, `serve_side` is null: the score does not choose the side, and `roles` carry the side that was actually used. `deuce_index` is 0 outside a deuce sequence, including tiebreaks. An unsure winner keeps the last `before` snapshot and sets `after` to abstain, so the score does not advance. An abstain point abstains both snapshots.
 
-When automatic scoring is off, no published cell may be `source: model` and `state: measured`. The US fixture is a user-entered 7-point tiebreak at 6-5, one set to love, and the winning point finishes the match 2-0. Cells the user did not fill are abstain.
+The US fixture is a user-entered 7-point tiebreak at 6-5, one set to love, and the winning point finishes the match 2-0. The model trace is present beside that lock. Cells the user did not fill are abstain.
 
 ### Stats, heatmaps, highlights (1h)
 
@@ -187,7 +170,7 @@ All four are invented. Times, pixels, and speeds are made up. The EU score lines
 | `tennis_singles.json` | Hard court, advantage, 30 fps. Ad in, ad out, a user lock that stops the model finishing the game, finals locked, every tennis stroke. |
 | `tennis_doubles.json` | Clay, no-ad, 60 fps. A golden point, and a server lock (`A_deuce` held, model had said `B_deuce`). |
 | `padel_doubles.json` | Star Point, bandeja, víbora, wall exit, glass and wall bounces. |
-| `tennis_singles_us.json` | Grass. The three gated sections are disabled. The user entered the match-winning tiebreak point. |
+| `tennis_singles_us.json` | Grass. Line calls, ball speed, and automatic scoring are on, the same as the other fixtures. The user entered the match-winning tiebreak point. |
 
 `video.synthetic` is true on every fixture. `report_id` starts with `syn-`.
 
@@ -198,8 +181,8 @@ These are recorded so the UI and model lanes can disagree in the open, not so th
 1. **Ids across an end change.** The id stays on the team slot (`A`, `A_deuce`). `roles.end` says who is near or far on that point. The alternative is an id that follows the body. End changes inside a long match are not in the short fixtures.
 2. **3 cm / 10 cm.** Those bands are producer rules on the fixtures. The schema stores `band` and does not reject a more conservative unsure call. Making the centimetres a schema check is a later decision.
 3. **Wall line calls.** A glass or wall *bounce* has no court point. A *line call* whose `line` is `wall` still carries the floor-seam court point, because a measured in/out call requires one. That seam is not a height.
-4. **Disabled versus omitted.** Both are valid. The US fixture shows the disabled object. The UI has to treat a missing `line_calls`, `ball_speed`, or `scoring.automatic` the same way.
+4. **Sections are present.** `line_calls`, `ball_speed`, and `scoring.automatic` are required and `enabled` on every report, including a US `region.code`.
 5. **km/h here, mph in captions.** The report uses the plan's km/h caps. `speeds.py` still speaks mph. Conversion belongs in the UI.
-6. **Who else defaults off.** Spain and the EU member states default line calls, inferred scoring, and ball speed on. `US` defaults them off. Every other value, including an unknown region, uses that US set. The runtime module is `opencourtvision.policy` (`docs/feature_policy.md`). It is not the whole-match decoder country list.
-7. **No per-user toggle yet.** `user_off` / `user_on` are not in v2. A person locking a score is the override above, not a feature flag.
-8. **This document is not emitted by `analyze()` yet.** The pipeline still returns `MatchResult`. Wiring `vamos analyze` to write v2 is later work and must not change the v1.1 reader.
+6. **No country switch.** Line calls, inferred scoring, and ball speed are not turned off for the US or for an unknown region. `region.code` does not select a feature set.
+7. **No feature on/off flag.** A person locking a score is the override above. There is no separate per-feature switch in v2.
+8. **This document is not emitted by `analyze()` yet.** The pipeline still returns `MatchResult`. Wiring a command to write v2 is later work and must not change the v1.1 reader.

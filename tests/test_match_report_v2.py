@@ -12,14 +12,11 @@ from jsonschema import Draft202012Validator
 
 from opencourtvision import api
 from opencourtvision.api.match_report import (
-    FEATURES,
     FORBIDDEN_KEY,
-    GATED_OFF_IN_US,
     SCHEMA_ID,
     SCHEMA_VERSION,
     LockedScoreError,
     apply_model_rescore,
-    default_feature_flags,
     load_schema,
 )
 
@@ -234,48 +231,26 @@ def test_every_full_report_uses_measured_unsure_and_abstain(reports):
             assert HONEST <= found, (name, section, found)
 
 
-def test_feature_flag_defaults_and_us_report_does_not_invent_gated_values():
-    us = default_feature_flags("US")
-    es = default_feature_flags("ES")
-    assert set(us) == set(FEATURES)
-    for name in GATED_OFF_IN_US:
-        assert us[name] == {"enabled": False, "reason": "region_default_off"}
-        assert es[name] == {"enabled": True, "reason": "region_default_on"}
-    for name in FEATURES:
-        if name not in GATED_OFF_IN_US:
-            assert us[name]["enabled"] is True
-            assert es[name]["enabled"] is True
-    # A malformed region is unknown and uses the US set. It does not raise and it does not guess a country.
-    assert default_feature_flags("USA") == us
-    assert default_feature_flags(None) == us
-    assert default_feature_flags("FR")["line_calls"]["enabled"] is True
-
-
-def test_us_fixture_omits_or_disables_gated_sections(reports, validator):
+def test_us_fixture_runs_the_same_sections(reports, validator):
     report = reports["tennis_singles_us.json"]
-    disabled = {"status": "disabled", "reason": "region_default_off"}
-    assert report["region"]["code"] == "US"
-    assert report["region"]["features"] == default_feature_flags("US")
-    assert report["line_calls"] == disabled
-    assert report["ball_speed"] == disabled
-    assert report["scoring"]["automatic"] == disabled
-    assert "kmh" not in json.dumps(report)
-    # The same report with the gated sections removed entirely is also valid. Absence is not a fake value.
-    absent = copy.deepcopy(report)
-    del absent["line_calls"]
-    del absent["ball_speed"]
-    del absent["scoring"]["automatic"]
-    assert not list(validator.iter_errors(absent))
-    for point in report["scoring"]["published"]["points"]:
-        for field in ("winner", "server_team", "server_player_id", "before", "after"):
-            cell = point[field]
-            assert not (cell["source"] == "model" and cell["state"] == "measured")
-    for name in EU_NAMES:
-        flags = reports[name]["region"]["features"]
-        assert flags == default_feature_flags("ES")
+    assert report["region"] == {"code": "US"}
+    assert "features" not in report["region"]
+    assert report["line_calls"]["status"] == "enabled"
+    assert report["line_calls"]["calls"]
+    assert report["ball_speed"]["status"] == "enabled"
+    assert report["ball_speed"]["samples"]
+    assert report["scoring"]["automatic"]["status"] == "enabled"
+    assert report["scoring"]["automatic"]["points"]
+    for name in (*EU_NAMES, "tennis_singles_us.json"):
         assert reports[name]["line_calls"]["status"] == "enabled"
         assert reports[name]["ball_speed"]["status"] == "enabled"
         assert reports[name]["scoring"]["automatic"]["status"] == "enabled"
+        assert "features" not in reports[name]["region"]
+    absent = copy.deepcopy(report)
+    del absent["line_calls"]
+    assert list(validator.iter_errors(absent))
+    locked = next(point for point in report["scoring"]["published"]["points"] if point["winner"]["source"] == "user")
+    assert locked["winner"]["locked"] is True
 
 
 def test_user_score_lock_is_not_rewritten(reports):
@@ -356,7 +331,7 @@ def test_line_calls_use_the_honesty_bands_and_speeds_stay_under_the_caps(reports
     assert first and second and sum(second) / len(second) < sum(first) / len(first)
 
 
-def test_schema_rejects_drift_and_gated_fakes(reports, validator):
+def test_schema_rejects_drift(reports, validator):
     def rejects(report):
         assert sorted(validator.iter_errors(report), key=lambda err: list(err.path))
 
@@ -374,13 +349,13 @@ def test_schema_rejects_drift_and_gated_fakes(reports, validator):
     sample["kmh"]["value"] = 250
     rejects(broken)
     us = copy.deepcopy(reports["tennis_singles_us.json"])
-    us["line_calls"] = {"status": "enabled", "calls": []}
+    us["line_calls"] = {"status": "disabled", "reason": "region_default_off"}
     rejects(us)
     us = copy.deepcopy(reports["tennis_singles_us.json"])
     us["scoring"]["published"]["points"][0]["winner"] = {
         "value": "A", "state": "measured", "confidence": 0.99, "source": "model", "locked": False,
     }
-    rejects(us)
+    assert not list(validator.iter_errors(us))
 
 
 def test_packaged_contract_has_no_us_build_denylist_symbols():

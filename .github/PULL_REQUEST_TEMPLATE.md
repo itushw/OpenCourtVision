@@ -19,6 +19,6 @@ Closes #
 ## Checklist
 - [ ] No footage, frames, labels from a real match, weights, teacher outputs, or secrets
 - [ ] No AGPL, GPL, or non-commercial dependency
-- [ ] Country switches are unchanged: line calls, automatic scoring, and ball speed stay off for US and unknown regions
+- [ ] Line calls, automatic scoring, and ball speed are not switched off by country or region
 - [ ] README / CONTRIBUTING updated if behaviour or CLI changed
 - [ ] CLI changes keep existing flags working (or are called out above)

@@ -9,10 +9,10 @@ This repo is public under the MIT licence, copyright Antony Vo. Contributors are
 Someone sets a phone where it can see the court and hits record. Vamos later hands back:
 
 1. The points, with the warm-up and the standing-around time trimmed.
-2. A score. Spoken calls and the picture can both feed it. Where the country switch is off, the engine does not invent the score. A score a person typed is kept.
+2. A score. Spoken calls and the picture can both feed it. A score a person typed is kept.
 3. A highlight reel, including a vertical cut for a phone.
 
-Line calls, automatic scoring, and ball speed stay behind the switches in `opencourtvision/policy.py`. In the US, and when the region is missing or is not a current EU country, those three are off and the stage is not run. Spain and the other EU countries default them on. 3D outputs and sending frames to a second device stay off everywhere. Nothing in this branch flips those switches. The older storefront profiles (`opencourtvision/editloop/build.py`) and the whole-match decoder gate (`opencourtvision/scoring/region_config.py`) are separate and are also left as they are.
+Line calls, automatic scoring, and ball speed run for every match. There is no country or region switch on those stages. A score a person typed is still kept when the model would have written a different one.
 
 Cloud storage, coach tools, club licences, and premium highlight styles are the paid product. They are not part of the open engine. The teacher that builds training labels, the trained weights, and private match footage stay private too.
 
@@ -22,7 +22,7 @@ The engine is a pipeline. Each stage reads plain data and writes plain data. A l
 
 1. **Sound.** The video's audio is read at 16 kHz. Hits are short bursts in the band a ball makes. Rallies are groups of hits. Warm-up is the long stretch of hitting before the first serve.
 2. **Picture.** The ball tracker looks in a small window it predicted, and only then asks a model to find the ball again. Players and pose are optional. Models are files you already have. `models/registry.yaml` names them and their licences. `opencourtvision.models.prepare` loads a local path. It does not download.
-3. **Score.** The rules of the sport replay the point winners. Spoken score calls are one input. In a country where automatic scoring is off, that stage is skipped. A manual final score can still place the changeovers.
+3. **Score.** The rules of the sport replay the point winners. Spoken score calls are one input. A manual final score can still place the changeovers.
 4. **Cuts.** Point segments snap to keyframes and are copied without re-encoding. Highlights pick long rallies and loud reactions.
 5. **Reel.** A 9:16 crop can follow the ball. That part is still in progress.
 
@@ -30,7 +30,7 @@ The engine is a pipeline. Each stage reads plain data and writes plain data. A l
 flowchart LR
     V[match video] --> A[sound: hits and rallies]
     A --> M[warm-up ends, match starts]
-    A --> S[score, if the country switch is on]
+    A --> S[score]
     M --> R[keyframe cuts]
     R --> H[highlights and reel]
     S --> H

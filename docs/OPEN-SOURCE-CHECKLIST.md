@@ -2,7 +2,7 @@
 
 Audit date: 2026-11-28. Repo: `voantony/OpenCourtVision` (private). Scanner: gitleaks 8.28.0, `gitleaks detect --log-opts=--all --redact` (322 commits, 2 hits, both false positives). A separate walk covered all 360 commits reachable from `origin` (`git rev-list --all`). Secret-shaped values below are cut to the first 4 characters. This file is the blocker list. It does not publish anything.
 
-Nothing here is a legal opinion. Counsel still has to clear patents, the TrackNetV3 checkpoint licence, and the country table before a public launch.
+Nothing here is a legal opinion. Counsel still has to clear patents and the TrackNetV3 checkpoint licence before a public launch.
 
 ## Route
 
@@ -25,7 +25,7 @@ Stay in the private repo, or out of git entirely:
 
 The public engine loads models from `models/registry.yaml`. `opencourtvision.models.prepare` accepts a local file for a row whose `public_engine` bit is true and whose weights licence is not AGPL, GPL, unlicensed, research-only, or non-commercial. It does not download. AGPL rows (`yolo11-pose`, `boxmot`) and the research-only OSNet weights are refused. Callers set `OCV_TRACKNETV3_WEIGHTS`, `OCV_RFDETR_WEIGHTS`, `OCV_MEDIAPIPE_TASK`, or `OCV_WHISPER_MODEL`.
 
-Line calls, automatic scoring, and ball speed stay behind `opencourtvision/policy.py`. US and unknown regions: off, and the stage function is not called. EU member states, Spain included: on by default. `outputs_3d` and `frame_push` stay off in every region. An override cannot turn those two on, and cannot turn manual score entry off. `scoring/region_config.py` (whole-match decoder) and `editloop/build.py` (storefront profiles) were not loosened. `tests/test_model_registry.py` and `tests/test_feature_policy.py` lock the bits.
+Line calls, automatic scoring, and ball speed are not behind a country switch. `opencourtvision/policy.py` is gone. A typed score stays locked. `tests/test_model_registry.py` checks the model registry only.
 
 ## Exact exclude list for the public snapshot
 
@@ -235,7 +235,7 @@ Fix for every row: leave it in the private repo. Severity for each row is medium
 - [ ] Create an empty public repo. Seed it with one commit of a scrubbed tree. Do not push this private history.
 - [ ] Apply the exclude list above. Confirm `git log --all -- tests/fixtures/point_labels_17oct.json` is empty in the new repo.
 - [ ] `models/registry.yaml` and `NOTICE` match. `pytest tests/test_model_registry.py` passes. No weight file is in the tree.
-- [ ] `policy.py` still has line calls, automatic scoring, and ball speed off for `US` and for `None`. `outputs_3d` and `frame_push` stay off. Do not edit those sets to make a demo look complete.
+- [ ] Line calls, automatic scoring, and ball speed are not switched off by country. `opencourtvision/policy.py` is not in the tree.
 - [ ] Research imports of the AGPL pose package are absent from the public tree.
 - [ ] `make dev` passes on a machine that has no `~/VamosFootage` and no `tests/fixtures/*17oct*`.
 - [ ] README, `LICENSE`, `pyproject.toml`, and `NOTICE` all say MIT. The OFL fonts still have their OFL files.
@@ -247,15 +247,15 @@ Fix for every row: leave it in the private repo. Severity for each row is medium
 
 ## Clean-machine proof
 
-`make dev` creates `.venv`, installs `.[dev]`, and runs only `tests/test_match_report_v2.py`, `tests/test_feature_policy.py`, and `tests/test_model_registry.py`. Those tests read `examples/match_report_v2/` (`video.synthetic` is true on every fixture) and do not read `tests/fixtures`. This VM's Python had no `ensurepip`, so `python3.12-venv` was installed first. The devcontainer image already includes venv. After that, a deleted `.venv` and `make dev` produced:
+`make dev` creates `.venv`, installs `.[dev]`, and runs only `tests/test_match_report_v2.py` and `tests/test_model_registry.py`. Those tests read `examples/match_report_v2/` (`video.synthetic` is true on every fixture) and do not read `tests/fixtures`. This VM's Python had no `ensurepip`, so `python3.12-venv` was installed first. The devcontainer image already includes venv. After that, a deleted `.venv` and `make dev` produced:
 
 ```
 python3 -m venv .venv
 .venv/bin/pip install -U pip
 .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q tests/test_match_report_v2.py tests/test_feature_policy.py tests/test_model_registry.py
-...........................                                              [100%]
-27 passed in 14.03s
+.venv/bin/python -m pytest -q tests/test_match_report_v2.py tests/test_model_registry.py
+................                                                         [100%]
+16 passed in 0.63s
 ```
 
 The full tree, same venv, afterwards:
@@ -264,5 +264,5 @@ The full tree, same venv, afterwards:
 .venv/bin/ruff check .
 All checks passed!
 .venv/bin/python -m pytest -q
-809 passed, 8 skipped in 222.25s
+802 passed, 8 skipped in 215.63s
 ```

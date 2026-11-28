@@ -15,7 +15,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from opencourtvision.api.match_report import default_feature_flags  # noqa: E402
 from opencourtvision.scoring.formats import game_point_state, get_format  # noqa: E402
 from opencourtvision.scoring.rules import ScoreState, advance, initial_state, score_call, serve_side  # noqa: E402
 
@@ -592,7 +591,7 @@ def build_eu(spec):
         "discipline": spec["discipline"],
         "compat": {"match_result_schema": "vamos.match_result.v1.1", "relationship": "sibling"},
         "models": MODELS,
-        "region": {"code": "ES", "features": default_feature_flags("ES")},
+        "region": {"code": "ES"},
         "video": {
             "synthetic": True, "label": spec["label"], "width_px": W, "height_px": H,
             "fps": spec["fps"], "duration_s": duration,
@@ -643,10 +642,14 @@ def build_us():
     after = advance(st, "A", fmt)
     before = describe(st, fmt, "user")
     after_snap = describe(after, fmt, "user")
+    model_before = describe(st, fmt)
+    model_after = describe(after, fmt)
     abstain = blank_snapshot("abstain")
     length_m, width_m = 23.77, 10.97
     base_h = homography(length_m, width_m)
     image, court = plane_from(base_h, 800, 760)
+    in_image, in_court = plane_from(base_h, 700, 860)
+    unsure_image, unsure_court = plane_from(base_h, 1000, 640)
     x_px, y_px = image_of(0.0, 0.0, length_m, width_m)
     return {
         "schema": "vamos.match_report.v2",
@@ -657,7 +660,7 @@ def build_us():
         "discipline": "singles",
         "compat": {"match_result_schema": "vamos.match_result.v1.1", "relationship": "sibling"},
         "models": MODELS,
-        "region": {"code": "US", "features": default_feature_flags("US")},
+        "region": {"code": "US"},
         "video": {"synthetic": True, "label": "synthetic-tennis-singles-us", "width_px": W, "height_px": H, "fps": 30, "duration_s": 180.0},
         "players": roster(False),
         "court": {
@@ -702,19 +705,46 @@ def build_us():
             {"id": "bnc-01", "t_s": 42.0, "frame": 1260, "point_id": "pt-01", "surface": "court", "image": image, "court": court, "state": "measured", "confidence": 0.86, "source": "physics"},
             {"id": "bnc-abstain", "t_s": None, "frame": None, "point_id": None, "surface": None, "image": None, "court": None, "state": "abstain", "confidence": 0.0, "source": "physics"},
         ]},
-        "line_calls": {"status": "disabled", "reason": "region_default_off"},
+        "line_calls": {"status": "enabled", "calls": [
+            {"id": "call-01", "point_id": "pt-01", "bounce_id": "bnc-01", "call": "in", "band": "clear", "line": "baseline",
+             "distance_to_line_m": 0.42, "image": in_image, "court": in_court, "state": "measured", "confidence": 0.94, "source": "physics"},
+            {"id": "call-02", "point_id": "pt-03", "bounce_id": None, "call": "unsure", "band": "unsure_band", "line": "center_service",
+             "distance_to_line_m": 0.02, "image": unsure_image, "court": unsure_court, "state": "unsure", "confidence": 0.4, "source": "physics"},
+            {"id": "call-03", "point_id": "pt-02", "bounce_id": None, "call": "abstain", "band": "unobserved", "line": "baseline",
+             "distance_to_line_m": None, "image": None, "court": None, "state": "abstain", "confidence": 0.0, "source": "physics"},
+        ]},
         "shots": {"status": "enabled", "items": [
             {"id": "sh-01", "point_id": "pt-01", "hit_id": "hit-01", "player_id": "A", "stroke": obs("forehand", "measured", 0.8, "model"), "side": obs("forehand", "measured", 0.8, "model"), "direction": obs("cross_court", "measured", 0.7, "model"), "image": img(700, 640), "court": None},
             {"id": "sh-unsure", "point_id": "pt-03", "hit_id": None, "player_id": None, "stroke": obs(None, "unsure", 0.3, "model"), "side": obs(None, "unsure", 0.3, "model"), "direction": obs(None, "unsure", 0.3, "model"), "image": None, "court": None},
             {"id": "sh-abstain", "point_id": "pt-02", "hit_id": None, "player_id": None, "stroke": obs(None, "abstain"), "side": obs(None, "abstain"), "direction": obs(None, "abstain"), "image": None, "court": None},
         ]},
-        "ball_speed": {"status": "disabled", "reason": "region_default_off"},
+        "ball_speed": {"status": "enabled", "caps": {"serve_kmh": 260, "rally_kmh": 200}, "samples": [
+            {"id": "spd-01", "hit_id": "hit-01", "player_id": "A", "stroke": "serve", "class": "serve",
+             "kmh": obs(168.0, "measured", 0.83, "physics"), "withheld_reason": None},
+            {"id": "spd-02", "hit_id": None, "player_id": None, "stroke": None, "class": "rally",
+             "kmh": obs(None, "unsure", 0.4, "physics"), "withheld_reason": "unsure_band"},
+            {"id": "spd-03", "hit_id": None, "player_id": None, "stroke": None, "class": "serve",
+             "kmh": obs(None, "abstain", 0.0, "physics"), "withheld_reason": "above_cap"},
+        ]},
         "scoring": {
             "format": {"preset": "golden_point", "deuce_rule": "golden_point", "sets_to_win": 2, "games_per_set": 6, "tiebreak_at": 6, "tiebreak_to": 7},
-            "automatic": {"status": "disabled", "reason": "region_default_off"},
+            "automatic": {
+                "status": "enabled",
+                "final_sets": score_cell(model_after["sets"], "measured", 0.7, "model"),
+                "final_games": score_cell(model_after["games"], "measured", 0.7, "model"),
+                "points": [
+                    {"point_id": "pt-01", "winner": score_cell("A", "measured", 0.8, "model"),
+                     "server_team": score_cell(model_before["server_team"], "measured", 0.9, "model"),
+                     "server_player_id": score_cell("A", "measured", 0.88, "model"),
+                     "before": model_before, "after": model_after},
+                    {"point_id": "pt-02", "winner": score_cell(None, "abstain"), "server_team": score_cell(None, "abstain"),
+                     "server_player_id": score_cell(None, "abstain"), "before": abstain, "after": abstain},
+                ],
+            },
             "user_overrides": [
-                {"id": "ov-winner", "scope": "point_winner", "point_id": "pt-01", "value": "A", "source": "user", "locked": True, "model_value_at_lock": None},
-                {"id": "ov-sets", "scope": "final_sets", "point_id": None, "value": after_snap["sets"], "source": "user", "locked": True, "model_value_at_lock": None},
+                {"id": "ov-winner", "scope": "point_winner", "point_id": "pt-01", "value": "A", "source": "user", "locked": True, "model_value_at_lock": "A"},
+                {"id": "ov-sets", "scope": "final_sets", "point_id": None, "value": after_snap["sets"], "source": "user", "locked": True,
+                 "model_value_at_lock": model_after["sets"]},
             ],
             "published": {
                 "final_sets": score_cell(after_snap["sets"], "measured", 1.0, "user"),

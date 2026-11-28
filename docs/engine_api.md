@@ -86,5 +86,4 @@ working. `API_VERSION` 0.2.0.
 
 The JSON Schema (draft 2020-12) is `opencourtvision/api/schemas/match_report_v2.schema.json`. Invented fixtures for the
 report UI are in `examples/match_report_v2/`. `opencourtvision.api.match_report.apply_model_rescore` copies a locked
-user score through unchanged. Region flags at runtime come from `opencourtvision.policy` (`docs/feature_policy.md`);
-`vamos analyze --region` is the explicit setting, and a gated stage is not called.
+user score through unchanged. Line calls, automatic scoring, and ball speed are part of the report in every region.

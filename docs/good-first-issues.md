@@ -2,7 +2,7 @@
 
 These are drafts. They are not open on GitHub. Labels for each one, when it is filed: `good-first-issue`, `help-wanted`.
 
-Each one is self-contained. Use synthetic data only. Do not commit footage or labels from a real match. Do not add an AGPL or non-commercial dependency. Do not turn line calls, automatic scoring, or ball speed on for the US or for an unknown region. `opencourtvision/policy.py` already decides that. A pull request that flips those bits will not be merged.
+Each one is self-contained. Use synthetic data only. Do not commit footage or labels from a real match. Do not add an AGPL or non-commercial dependency. Line calls, automatic scoring, and ball speed run in every region. Do not add a switch that turns them off.
 
 The slices 1a–1h are the MatchReport v2 sections in `docs/match_report_v2.md`.
 
@@ -28,7 +28,7 @@ The slices 1a–1h are the MatchReport v2 sections in `docs/match_report_v2.md`.
 
 **Context.** MatchReport v2 says an unsure or abstain court fit has a null homography, and a measured fit carries `reprojection_error_frac` of the frame diagonal. The schema already requires that shape. A producer helper that fills one fit row does not exist yet, so callers invent the dict by hand.
 
-**Files.** `opencourtvision/api/match_report.py` (add a pure helper, do not change `default_feature_flags`), `tests/test_match_report_v2.py`.
+**Files.** `opencourtvision/api/match_report.py` (add a pure helper), `tests/test_match_report_v2.py`.
 
 **Verify.** The helper returns `state: abstain` and a null homography when the error is missing, and `state: measured` with a fraction in `[0, 1]` when an error and a diagonal are passed. Schema validation of `examples/match_report_v2/tennis_singles.json` still passes. `python -m pytest tests/test_match_report_v2.py -q`.
 
@@ -86,16 +86,16 @@ The slices 1a–1h are the MatchReport v2 sections in `docs/match_report_v2.md`.
 
 ---
 
-## 7. Distance bands for a line call, without turning the US switch on
+## 7. Distance bands for a line call
 
 **Labels:** good-first-issue, help-wanted
 **Slice:** 1d In/out
 
-**Context.** When line calls are allowed, a ball more than 10 cm inside or outside the line is `clear`, 3 cm to 10 cm is `close`, and 3 cm or nearer is `unsure` with no in/out. That rule is in `docs/match_report_v2.md`. It is a producer rule, not a schema rejection. The US switch is off. The function must be callable only after `policy.resolve` says `line_calls` is on. `produce_line_calls` today returns an empty list. Leave that empty for a disabled region.
+**Context.** A ball more than 10 cm inside or outside the line is `clear`, 3 cm to 10 cm is `close`, and 3 cm or nearer is `unsure` with no in/out. That rule is in `docs/match_report_v2.md`. It is a producer rule, not a schema rejection. Line calls run in every region.
 
-**Files.** A new pure function beside `opencourtvision/policy.py` (do not edit `resolve`, `GATED_FEATURES`, or `NEVER_ON`), `tests/test_feature_policy.py`.
+**Files.** A new pure function, plus a test under `tests/`.
 
-**Verify.** `band(0.11)` is clear, `band(0.05)` is close, `band(0.02)` is unsure. `run_stage(resolve("US"), "line_calls", ...)` does not call the function. `run_stage(resolve("ES"), "line_calls", ...)` may call it. `python -m pytest tests/test_feature_policy.py -q`.
+**Verify.** `band(0.11)` is clear, `band(0.05)` is close, `band(0.02)` is unsure. The function does not take a country. `python -m pytest` on that test.
 
 ---
 
@@ -125,16 +125,16 @@ The slices 1a–1h are the MatchReport v2 sections in `docs/match_report_v2.md`.
 
 ---
 
-## 10. Abstain when a speed sample is over the cap, and skip the stage when the switch is off
+## 10. Abstain when a speed sample is over the cap
 
 **Labels:** good-first-issue, help-wanted
 **Slice:** 1f Ball speed
 
-**Context.** The report caps are 260 km/h for a serve and 200 km/h for a rally. A faster sample abstains with `withheld_reason: above_cap`. It is not clamped and republished as the cap. When `ball_speed` is off, `produce_ball_speed` is not called. Do not change `speeds.py` so that it prints a speed the policy forbids.
+**Context.** The report caps are 260 km/h for a serve and 200 km/h for a rally. A faster sample abstains with `withheld_reason: above_cap`. It is not clamped and republished as the cap. Ball speed runs in every region.
 
-**Files.** A pure function used by the speed stage, `tests/test_feature_policy.py`, `tests/test_overlays_speeds.py` if you touch display.
+**Files.** A pure function used by the speed stage, `tests/test_overlays_speeds.py` if you touch display.
 
-**Verify.** 270 km/h serve abstains. 180 km/h rally is measured. `run_stage(resolve("US"), "ball_speed", fn)` leaves `fn` uncalled. `run_stage(resolve("ES"), "ball_speed", fn)` calls it. `python -m pytest tests/test_feature_policy.py tests/test_overlays_speeds.py -q`.
+**Verify.** 270 km/h serve abstains. 180 km/h rally is measured. The function does not take a country. `python -m pytest tests/test_overlays_speeds.py -q`.
 
 ---
 

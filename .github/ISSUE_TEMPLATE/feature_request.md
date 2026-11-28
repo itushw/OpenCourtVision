@@ -6,7 +6,7 @@ labels: enhancement
 
 **Problem** (what's hard today?)
 
-Do not include private footage or labels. Line calls, automatic scoring, and ball speed stay behind the country switches. Do not propose an AGPL dependency.
+Do not include private footage or labels. Do not propose a country or region switch that turns line calls, automatic scoring, or ball speed off. Do not propose an AGPL dependency.
 
 **Proposal**
 

@@ -10,4 +10,4 @@ dev:
 	$(PYTHON) -m venv .venv
 	.venv/bin/pip install -U pip
 	.venv/bin/pip install -e ".[dev]"
-	.venv/bin/python -m pytest -q tests/test_match_report_v2.py tests/test_feature_policy.py tests/test_model_registry.py
+	.venv/bin/python -m pytest -q tests/test_match_report_v2.py tests/test_model_registry.py

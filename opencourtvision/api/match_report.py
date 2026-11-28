@@ -13,22 +13,6 @@ SCHEMA_VERSION = "2.0.0"
 MATCH_RESULT_SCHEMA = "vamos.match_result.v1.1"
 SCHEMA_PATH = Path(__file__).with_name("schemas") / "match_report_v2.schema.json"
 
-# Counsel gate from the one-shot plan: these three stay off for a US report until they are cleared.
-# This is not the whole-match decoder country list in scoring/region_config.py.
-GATED_OFF_IN_US = ("line_calls", "ball_speed", "automatic_scoring")
-FEATURES = (
-    "court",
-    "points",
-    "rallies",
-    "ball",
-    "shots",
-    "line_calls",
-    "ball_speed",
-    "automatic_scoring",
-    "stats",
-    "heatmaps",
-    "highlights",
-)
 # Keys that must not appear anywhere in a report. `name` is allowed on models and court keypoints.
 # Whole key, or a _-separated piece. Bare "face" must not match the court key "surface".
 FORBIDDEN_KEY = re.compile(
@@ -44,24 +28,6 @@ class LockedScoreError(ValueError):
 
 def load_schema():
     return json.loads(SCHEMA_PATH.read_text())
-
-
-def default_feature_flags(region, config=None):
-    """Report feature flags for `region`, from the runtime policy in `opencourtvision.policy`.
-
-    EU member states, Spain included, default the three counsel-gated features on. `US` defaults them
-    off. Any other value, including an unknown or malformed region, uses that same off set. The report
-    `reason` matches the effective bit (`region_default_on` / `region_default_off`), which is what the
-    schema allows. Court, points, rallies, ball, shots, stats, heatmaps, and highlights stay on.
-    """
-    from ..policy import resolve
-
-    decision = resolve(region, config)
-    flags = {}
-    for name in FEATURES:
-        on = decision.allows(name) if name in GATED_OFF_IN_US else True
-        flags[name] = {"enabled": on, "reason": "region_default_on" if on else "region_default_off"}
-    return flags
 
 
 def project_locked(current, model_value):

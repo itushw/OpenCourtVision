@@ -18,6 +18,8 @@
     "rallies",
     "ball",
     "shots",
+    "line_calls",
+    "ball_speed",
     "scoring",
     "stats",
     "heatmaps",
@@ -31,9 +33,7 @@
     "court_fit",
     "court_point",
     "direction_obs",
-    "disabled_section",
     "drift_event",
-    "feature_flag",
     "heatmap_cell",
     "highlight",
     "hit",
@@ -52,7 +52,6 @@
     "player_cell",
     "player_id",
     "point",
-    "published_no_model_measured",
     "published_score",
     "rally",
     "rate_obs",
@@ -121,7 +120,6 @@
     "ball_speed.caps",
     "ball_speed.caps.rally_kmh",
     "ball_speed.caps.serve_kmh",
-    "ball_speed.reason",
     "ball_speed.samples",
     "ball_speed.samples[].class",
     "ball_speed.samples[].hit_id",
@@ -226,7 +224,6 @@
     "line_calls.calls[].point_id",
     "line_calls.calls[].source",
     "line_calls.calls[].state",
-    "line_calls.reason",
     "line_calls.status",
     "models",
     "models[].name",
@@ -269,40 +266,6 @@
     "rallies.status",
     "region",
     "region.code",
-    "region.features",
-    "region.features.automatic_scoring",
-    "region.features.automatic_scoring.enabled",
-    "region.features.automatic_scoring.reason",
-    "region.features.ball",
-    "region.features.ball.enabled",
-    "region.features.ball.reason",
-    "region.features.ball_speed",
-    "region.features.ball_speed.enabled",
-    "region.features.ball_speed.reason",
-    "region.features.court",
-    "region.features.court.enabled",
-    "region.features.court.reason",
-    "region.features.heatmaps",
-    "region.features.heatmaps.enabled",
-    "region.features.heatmaps.reason",
-    "region.features.highlights",
-    "region.features.highlights.enabled",
-    "region.features.highlights.reason",
-    "region.features.line_calls",
-    "region.features.line_calls.enabled",
-    "region.features.line_calls.reason",
-    "region.features.points",
-    "region.features.points.enabled",
-    "region.features.points.reason",
-    "region.features.rallies",
-    "region.features.rallies.enabled",
-    "region.features.rallies.reason",
-    "region.features.shots",
-    "region.features.shots.enabled",
-    "region.features.shots.reason",
-    "region.features.stats",
-    "region.features.stats.enabled",
-    "region.features.stats.reason",
     "report_id",
     "schema",
     "schema_version",
@@ -380,7 +343,6 @@
     "scoring.automatic.points[].winner.source",
     "scoring.automatic.points[].winner.state",
     "scoring.automatic.points[].winner.value",
-    "scoring.automatic.reason",
     "scoring.automatic.status",
     "scoring.format",
     "scoring.format.deuce_rule",
@@ -781,50 +743,6 @@
       "measured",
       "unsure"
     ],
-    "region.features.automatic_scoring.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.ball.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.ball_speed.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.court.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.heatmaps.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.highlights.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.line_calls.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.points.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.rallies.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.shots.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.stats.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
     "scoring.automatic.final_games.source": [
       "model",
       "user"
@@ -1224,9 +1142,6 @@
     "ball_speed.caps.serve_kmh": [
       260
     ],
-    "ball_speed.reason": [
-      "region_default_off"
-    ],
     "ball_speed.samples[].class": [
       "rally",
       "serve"
@@ -1240,7 +1155,6 @@
       "unsure_band"
     ],
     "ball_speed.status": [
-      "disabled",
       "enabled"
     ],
     "compat.match_result_schema": [
@@ -1304,11 +1218,7 @@
       "measured",
       "unsure"
     ],
-    "line_calls.reason": [
-      "region_default_off"
-    ],
     "line_calls.status": [
-      "disabled",
       "enabled"
     ],
     "points.items[].state": [
@@ -1325,94 +1235,6 @@
     ],
     "rallies.status": [
       "enabled"
-    ],
-    "region.features.automatic_scoring.enabled": [
-      false,
-      true
-    ],
-    "region.features.automatic_scoring.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.ball.enabled": [
-      false,
-      true
-    ],
-    "region.features.ball.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.ball_speed.enabled": [
-      false,
-      true
-    ],
-    "region.features.ball_speed.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.court.enabled": [
-      false,
-      true
-    ],
-    "region.features.court.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.heatmaps.enabled": [
-      false,
-      true
-    ],
-    "region.features.heatmaps.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.highlights.enabled": [
-      false,
-      true
-    ],
-    "region.features.highlights.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.line_calls.enabled": [
-      false,
-      true
-    ],
-    "region.features.line_calls.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.points.enabled": [
-      false,
-      true
-    ],
-    "region.features.points.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.rallies.enabled": [
-      false,
-      true
-    ],
-    "region.features.rallies.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.shots.enabled": [
-      false,
-      true
-    ],
-    "region.features.shots.reason": [
-      "region_default_off",
-      "region_default_on"
-    ],
-    "region.features.stats.enabled": [
-      false,
-      true
-    ],
-    "region.features.stats.reason": [
-      "region_default_off",
-      "region_default_on"
     ],
     "schema": [
       "vamos.match_report.v2"
@@ -1497,11 +1319,7 @@
     "scoring.automatic.points[].winner.state": [
       "measured"
     ],
-    "scoring.automatic.reason": [
-      "region_default_off"
-    ],
     "scoring.automatic.status": [
-      "disabled",
       "enabled"
     ],
     "scoring.format.games_per_set": [

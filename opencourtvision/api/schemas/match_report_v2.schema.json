@@ -22,6 +22,8 @@
     "rallies",
     "ball",
     "shots",
+    "line_calls",
+    "ball_speed",
     "scoring",
     "stats",
     "heatmaps",
@@ -189,65 +191,6 @@
     "player_id": {
       "type": "string",
       "pattern": "^[AB](_(deuce|ad))?$"
-    },
-    "feature_flag": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "enabled",
-        "reason"
-      ],
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "reason": {
-          "enum": [
-            "region_default_on",
-            "region_default_off"
-          ]
-        }
-      },
-      "allOf": [
-        {
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": true
-              }
-            },
-            "required": [
-              "enabled"
-            ]
-          },
-          "then": {
-            "properties": {
-              "reason": {
-                "const": "region_default_on"
-              }
-            }
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "enabled": {
-                "const": false
-              }
-            },
-            "required": [
-              "enabled"
-            ]
-          },
-          "then": {
-            "properties": {
-              "reason": {
-                "const": "region_default_off"
-              }
-            }
-          }
-        }
-      ]
     },
     "integer_obs": {
       "type": "object",
@@ -1977,131 +1920,6 @@
       },
       "description": "The score the product shows. Locked user cells win over the model trace in scoring.automatic."
     },
-    "published_no_model_measured": {
-      "type": "object",
-      "properties": {
-        "final_sets": {
-          "not": {
-            "required": [
-              "source",
-              "state"
-            ],
-            "properties": {
-              "source": {
-                "const": "model"
-              },
-              "state": {
-                "const": "measured"
-              }
-            }
-          }
-        },
-        "final_games": {
-          "not": {
-            "required": [
-              "source",
-              "state"
-            ],
-            "properties": {
-              "source": {
-                "const": "model"
-              },
-              "state": {
-                "const": "measured"
-              }
-            }
-          }
-        },
-        "points": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "winner": {
-                "not": {
-                  "required": [
-                    "source",
-                    "state"
-                  ],
-                  "properties": {
-                    "source": {
-                      "const": "model"
-                    },
-                    "state": {
-                      "const": "measured"
-                    }
-                  }
-                }
-              },
-              "server_team": {
-                "not": {
-                  "required": [
-                    "source",
-                    "state"
-                  ],
-                  "properties": {
-                    "source": {
-                      "const": "model"
-                    },
-                    "state": {
-                      "const": "measured"
-                    }
-                  }
-                }
-              },
-              "server_player_id": {
-                "not": {
-                  "required": [
-                    "source",
-                    "state"
-                  ],
-                  "properties": {
-                    "source": {
-                      "const": "model"
-                    },
-                    "state": {
-                      "const": "measured"
-                    }
-                  }
-                }
-              },
-              "before": {
-                "not": {
-                  "required": [
-                    "source",
-                    "state"
-                  ],
-                  "properties": {
-                    "source": {
-                      "const": "model"
-                    },
-                    "state": {
-                      "const": "measured"
-                    }
-                  }
-                }
-              },
-              "after": {
-                "not": {
-                  "required": [
-                    "source",
-                    "state"
-                  ],
-                  "properties": {
-                    "source": {
-                      "const": "model"
-                    },
-                    "state": {
-                      "const": "measured"
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "automatic_scoring": {
       "type": "object",
       "additionalProperties": false,
@@ -2166,23 +1984,6 @@
         }
       },
       "description": "Model trace only. Never the score the UI shows when a user lock exists."
-    },
-    "disabled_section": {
-      "type": "object",
-      "additionalProperties": false,
-      "required": [
-        "status",
-        "reason"
-      ],
-      "properties": {
-        "status": {
-          "const": "disabled"
-        },
-        "reason": {
-          "const": "region_default_off"
-        }
-      },
-      "description": "The stage did not run. No invented measurements."
     },
     "user_override": {
       "type": "object",
@@ -4516,65 +4317,13 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
-        "code",
-        "features"
+        "code"
       ],
+      "description": "ISO 3166-1 alpha-2 country recorded with the report. It does not enable or disable any section.",
       "properties": {
         "code": {
           "type": "string",
           "pattern": "^[A-Z]{2}$"
-        },
-        "features": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": [
-            "court",
-            "points",
-            "rallies",
-            "ball",
-            "shots",
-            "line_calls",
-            "ball_speed",
-            "automatic_scoring",
-            "stats",
-            "heatmaps",
-            "highlights"
-          ],
-          "properties": {
-            "court": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "points": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "rallies": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "ball": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "shots": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "line_calls": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "ball_speed": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "automatic_scoring": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "stats": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "heatmaps": {
-              "$ref": "#/$defs/feature_flag"
-            },
-            "highlights": {
-              "$ref": "#/$defs/feature_flag"
-            }
-          }
         }
       }
     },
@@ -4779,29 +4528,16 @@
       }
     },
     "line_calls": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/line_calls_enabled"
-        },
-        {
-          "$ref": "#/$defs/disabled_section"
-        }
-      ]
+      "$ref": "#/$defs/line_calls_enabled"
     },
     "ball_speed": {
-      "oneOf": [
-        {
-          "$ref": "#/$defs/ball_speed_enabled"
-        },
-        {
-          "$ref": "#/$defs/disabled_section"
-        }
-      ]
+      "$ref": "#/$defs/ball_speed_enabled"
     },
     "scoring": {
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "automatic",
         "format",
         "user_overrides",
         "published"
@@ -4854,14 +4590,7 @@
           }
         },
         "automatic": {
-          "oneOf": [
-            {
-              "$ref": "#/$defs/automatic_scoring"
-            },
-            {
-              "$ref": "#/$defs/disabled_section"
-            }
-          ]
+          "$ref": "#/$defs/automatic_scoring"
         },
         "user_overrides": {
           "type": "array",
@@ -5008,179 +4737,6 @@
     }
   },
   "allOf": [
-    {
-      "if": {
-        "type": "object",
-        "required": [
-          "region"
-        ],
-        "properties": {
-          "region": {
-            "type": "object",
-            "required": [
-              "features"
-            ],
-            "properties": {
-              "features": {
-                "type": "object",
-                "required": [
-                  "line_calls"
-                ],
-                "properties": {
-                  "line_calls": {
-                    "type": "object",
-                    "required": [
-                      "enabled"
-                    ],
-                    "properties": {
-                      "enabled": {
-                        "const": true
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "line_calls"
-        ],
-        "properties": {
-          "line_calls": {
-            "$ref": "#/$defs/line_calls_enabled"
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "line_calls": {
-            "$ref": "#/$defs/disabled_section"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "type": "object",
-        "required": [
-          "region"
-        ],
-        "properties": {
-          "region": {
-            "type": "object",
-            "required": [
-              "features"
-            ],
-            "properties": {
-              "features": {
-                "type": "object",
-                "required": [
-                  "ball_speed"
-                ],
-                "properties": {
-                  "ball_speed": {
-                    "type": "object",
-                    "required": [
-                      "enabled"
-                    ],
-                    "properties": {
-                      "enabled": {
-                        "const": true
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "required": [
-          "ball_speed"
-        ],
-        "properties": {
-          "ball_speed": {
-            "$ref": "#/$defs/ball_speed_enabled"
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "ball_speed": {
-            "$ref": "#/$defs/disabled_section"
-          }
-        }
-      }
-    },
-    {
-      "if": {
-        "type": "object",
-        "required": [
-          "region"
-        ],
-        "properties": {
-          "region": {
-            "type": "object",
-            "required": [
-              "features"
-            ],
-            "properties": {
-              "features": {
-                "type": "object",
-                "required": [
-                  "automatic_scoring"
-                ],
-                "properties": {
-                  "automatic_scoring": {
-                    "type": "object",
-                    "required": [
-                      "enabled"
-                    ],
-                    "properties": {
-                      "enabled": {
-                        "const": true
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      },
-      "then": {
-        "properties": {
-          "scoring": {
-            "required": [
-              "automatic"
-            ],
-            "properties": {
-              "automatic": {
-                "$ref": "#/$defs/automatic_scoring"
-              }
-            }
-          }
-        }
-      },
-      "else": {
-        "properties": {
-          "scoring": {
-            "properties": {
-              "automatic": {
-                "$ref": "#/$defs/disabled_section"
-              },
-              "published": {
-                "$ref": "#/$defs/published_no_model_measured"
-              }
-            }
-          }
-        }
-      }
-    },
     {
       "if": {
         "properties": {

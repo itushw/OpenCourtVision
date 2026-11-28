@@ -37,7 +37,6 @@ ocv-bench-ball = "opencourtvision.cli.bench_ball:main"
 ocv-label-ball = "opencourtvision.cli.label_ball:main"
 ocv-fetch-weights = "opencourtvision.cli.fetch_weights:main"
 ocv-app = "opencourtvision.app.__main__:main"
-vamos = "opencourtvision.cli.vamos:main"
 
 [tool.setuptools.packages.find]
 include = ["opencourtvision*"]
