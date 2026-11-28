@@ -124,9 +124,9 @@ Severity is what it would mean if this history were pushed to a public remote. "
 | `tests/fixtures/court_17oct_view0_manual.json` | `3463592a46134e8f5a8f82dbd050b9aaa976b942` | medium | Manual court homography for that recording (corners and a matrix, no names). Still on `main`. Exclude with the other 17 Oct fixtures. |
 | `benchmarks/results/*17oct*` and `*19oct*` | see appendix | medium | Aggregate numbers from the private match, not footage. Exclude the whole results set that carries those dates. |
 | `docs/figures/reliability_17oct.png` | `23ebcf6deab33af376db248685f948eabd55d573` | medium | Chart of point-winner reliability on the 17 Oct hold-out. No faces. Exclude. |
-| `tools/point_winner/pw_tracks.py` | `81b61a74f198496a2afd388b200a4041566c6848` | high | `from ultralytics import YOLO` (AGPL-3.0). On `main`. Drop this file from the snapshot. Product detection is RF-DETR (Apache-2.0), named in the registry and refused if someone points the loader at YOLO. |
-| `tools/segnet/fullpass_pose.py` | `f13be42299087213a215fd917e59b61508be0257` | high | `from ultralytics import YOLO`. Not on `main` (segmentation branches). Exclude `tools/segnet/`. |
-| `tools/point_winner/pw_postpoint_tracks.py` | `920ab1c0dad6493bde2b8340f84183ceb8ae9cc8` | high | `from ultralytics import YOLO`. Not on `main`. Exclude. |
+| `tools/point_winner/pw_tracks.py` | `81b61a74f198496a2afd388b200a4041566c6848` | high | AGPL pose import (removed on the MIT branch; player boxes are RF-DETR Nano, Apache-2.0). The registry still refuses that model id. |
+| `tools/segnet/fullpass_pose.py` | `f13be42299087213a215fd917e59b61508be0257` | high | AGPL pose import. Not on `main` (segmentation branches). Exclude `tools/segnet/`. |
+| `tools/point_winner/pw_postpoint_tracks.py` | `920ab1c0dad6493bde2b8340f84183ceb8ae9cc8` | high | AGPL pose import. Not on `main`. Exclude. |
 | `docs/engineering_notes.md` legal list L3, L4, L9, L11, L12 | `c2d0b57da91b2493ddae40496c4614b776db2871` | high | Names AGPL and non-commercial research arms and says development may use them. There is no `RELEASE_BLOCKERS` file; this section is that list. Exclude the notes from the snapshot. The registry refuses those arms. |
 | `opencourtvision/players/reid.py` (OSNet) | on `main` at `0488b216fea0ea6b1ae5cd4c72fc0fa675e06c24` | medium | Appearance embedding for player continuity, not a face embedding. Code and tests reject `face` / `embedding` keys (`opencourtvision/api/types.py`, `api/match_report.py`). MSMT17 weights are research-only and are not in git. Public loader refuses `osnet-x1-0`. |
 | `apps/Vamos/Tests/VamosTests/PointJoinTests.swift` | `b1e7f86b792fc1a906219a5c673e46b0f8940755` | medium | Contains a `/Users/…` path. Exclude `apps/Vamos/` or rewrite to a relative path before a public app tree exists. |
@@ -236,7 +236,7 @@ Fix for every row: leave it in the private repo. Severity for each row is medium
 - [ ] Apply the exclude list above. Confirm `git log --all -- tests/fixtures/point_labels_17oct.json` is empty in the new repo.
 - [ ] `models/registry.yaml` and `NOTICE` match. `pytest tests/test_model_registry.py` passes. No weight file is in the tree.
 - [ ] `policy.py` still has line calls, automatic scoring, and ball speed off for `US` and for `None`. `outputs_3d` and `frame_push` stay off. Do not edit those sets to make a demo look complete.
-- [ ] Research imports of `ultralytics` are absent from the public tree.
+- [ ] Research imports of the AGPL pose package are absent from the public tree.
 - [ ] `make dev` passes on a machine that has no `~/VamosFootage` and no `tests/fixtures/*17oct*`.
 - [ ] README, `LICENSE`, `pyproject.toml`, and `NOTICE` all say MIT. The OFL fonts still have their OFL files.
 - [ ] `CONTRIBUTING.md` requires DCO (`git commit -s`), and the PR template asks for it.
