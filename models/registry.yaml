@@ -1,0 +1,66 @@
+schema: ocv.model_registry.v1
+models:
+  - id: tracknetv3
+    role: ball-reacquire
+    code_license: MIT
+    weights_license: unclear
+    public_engine: true
+    public_bundle: false
+    byo_env: OCV_TRACKNETV3_WEIGHTS
+    notes: "Vendored network in ball/_vendor/tracknetv3 is MIT. Checkpoints are not bundled. Point the env var at a local file you have rights to. The loader does not download."
+  - id: osnet-x1-0
+    role: player-reid
+    code_license: MIT
+    weights_license: research-only
+    public_engine: false
+    public_bundle: false
+    byo_env: OCV_OSNET_WEIGHTS
+    notes: "Vendored osnet.py is MIT. MSMT17 weights are research-only and are not loaded by the public engine."
+  - id: rf-detr-nano
+    role: player-detect
+    code_license: Apache-2.0
+    weights_license: unclear
+    public_engine: true
+    public_bundle: false
+    byo_env: OCV_RFDETR_WEIGHTS
+    notes: "Apache-2.0 code. Bring your own checkpoint. COCO image licences are mixed, so weights are not bundled."
+  - id: mediapipe-pose
+    role: pose
+    code_license: Apache-2.0
+    weights_license: Apache-2.0
+    public_engine: true
+    public_bundle: false
+    byo_env: OCV_MEDIAPIPE_TASK
+    notes: "Apache-2.0 pose landmarker. Bring your own .task file. The loader does not download."
+  - id: mlx-whisper
+    role: speech
+    code_license: MIT
+    weights_license: MIT
+    public_engine: true
+    public_bundle: false
+    byo_env: OCV_WHISPER_MODEL
+    notes: "MIT code and MIT Whisper weights. Bring a local model directory. Nothing is fetched."
+  - id: yolo11-pose
+    role: pose-research
+    code_license: AGPL-3.0
+    weights_license: AGPL-3.0
+    public_engine: false
+    public_bundle: false
+    byo_env: ""
+    notes: "Ultralytics YOLO11-pose is AGPL-3.0. The public engine refuses it. Research tools that import it stay out of the public snapshot."
+  - id: boxmot
+    role: tracking-research
+    code_license: AGPL-3.0
+    weights_license: AGPL-3.0
+    public_engine: false
+    public_bundle: false
+    byo_env: ""
+    notes: "AGPL-3.0. Not imported. The public engine refuses it."
+  - id: yastrebksv-tracknet
+    role: ball-research
+    code_license: no-license
+    weights_license: no-license
+    public_engine: false
+    public_bundle: false
+    byo_env: ""
+    notes: "No licence on the tennis TrackNet code or weights. Research only. The public engine refuses it."

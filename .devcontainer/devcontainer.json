@@ -1,0 +1,12 @@
+{
+  "name": "OpenCourtVision",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "postCreateCommand": "make dev",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
+      }
+    }
+  }
+}

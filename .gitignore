@@ -35,8 +35,10 @@ concat.txt
 *.log
 benchmarks/data/
 
-# Models / weights (downloaded at runtime into $OCV_CACHE, never committed)
-models/
+# Model weights (downloaded at runtime into $OCV_CACHE, never committed).
+# The registry is metadata only and is tracked.
+models/*
+!models/registry.yaml
 *.zip
 *.npy
 *.ckpt
