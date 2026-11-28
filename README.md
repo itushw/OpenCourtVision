@@ -12,7 +12,7 @@ Someone sets a phone where it can see the court and hits record. Vamos later han
 2. A score. Spoken calls and the picture can both feed it. A score a person typed is kept.
 3. A highlight reel, including a vertical cut for a phone.
 
-Line calls, automatic scoring, and ball speed run for every match. There is no country or region switch on those stages. A score a person typed is still kept when the model would have written a different one.
+Line calls, scoring rules, and ball speed run for every match. The one exception is the whole-match score decoder's country switch in `opencourtvision/scoring/region_config.py`, which is under review. Everywhere else, scoring is forward-only plus what a person taps. A score a person typed is still kept when the model would have written a different one.
 
 Cloud storage, coach tools, club licences, and premium highlight styles are the paid product. They are not part of the open engine. The teacher that builds training labels, the trained weights, and private match footage stay private too.
 

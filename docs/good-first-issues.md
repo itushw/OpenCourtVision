@@ -1,8 +1,8 @@
 # Starter issues
 
-These are drafts. They are not open on GitHub. Labels for each one, when it is filed: `good-first-issue`, `help-wanted`.
+These issues are open on GitHub as #60-#74. Labels: `good-first-issue`, `help-wanted`.
 
-Each one is self-contained. Use synthetic data only. Do not commit footage or labels from a real match. Do not add an AGPL or non-commercial dependency. Line calls, automatic scoring, and ball speed run in every region. Do not add a switch that turns them off.
+Each one is self-contained. Use synthetic data only. Do not commit footage or labels from a real match. Do not add an AGPL or non-commercial dependency. Line calls, scoring rules, and ball speed run in every region. Do not add a switch that turns them off. Do not change the whole-match decoder's country switch in `opencourtvision/scoring/region_config.py`.
 
 The slices 1a–1h are the MatchReport v2 sections in `docs/match_report_v2.md`.
 

@@ -25,7 +25,8 @@ You need Python 3.10+. The full suite (`python -m pytest -q`) also wants ffmpeg.
 ## What you may not change
 
 - Do not add a dependency whose licence is AGPL, GPL, SSPL, or non-commercial. Ultralytics, BoxMOT, keypoint-MoSeq, and MonoTrack stay out.
-- Do not add a country or region switch that turns line calls, automatic scoring, or ball speed off. Those stages run everywhere. A score a person typed stays locked.
+- Do not add a country or region switch that turns line calls, scoring rules, or ball speed off. Those stages run everywhere. A score a person typed stays locked.
+- Do not change the whole-match decoder's country switch in `opencourtvision/scoring/region_config.py`. That switch is under review. Everywhere else, scoring is forward-only plus what a person taps.
 - Do not commit private footage, frames, session dumps, `gold/` data, `*.labels.json`, `point_labels_*.json`, teacher outputs, or weight files (`.pt`, `.onnx`, `.task`, `.safetensors`).
 - Do not commit face crops, face embeddings, biometric templates, real names of people on court, or a personal home path (`/Users/...`, `~/AI`, `~/VamosFootage` as a committed default for a new file). Use `$OCV_DATA` or a relative path.
 - Do not commit a secret. Tokens, keys, and `.env` files stay out. `deploy/.env.example` style placeholders belong in a private deploy repo.
@@ -48,7 +49,7 @@ git commit -s
 
 ## Pull requests
 
-1. Open or pick an issue. Drafts live in `docs/good-first-issues.md`. For a larger change, describe the approach first.
+1. Open or pick an issue. The starter issues (#60-#74) are open; see `docs/good-first-issues.md`. For a larger change, describe the approach first.
 2. Branch from `main`. Keep the pull request focused.
 3. `ruff check .` and `make dev` pass. If you changed detection, also paste `python benchmarks/run_eval.py` output. That benchmark uses synthetic clips only.
 4. Fill in the pull request template, including the DCO checkbox.
