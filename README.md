@@ -2,7 +2,7 @@
 
 Vamos is an app that turns a tennis or padel match you film from the fence into three things: the points, a score, and a highlight reel. OpenCourtVision is the engine under that app. You record on a phone. The engine listens for hits, follows the ball when you give it a model, and cuts the quiet parts out. The free core runs on the device. You do not upload the video to try it.
 
-This tree is the private development repo. The licence file on this branch is MIT, copyright Antony Vo. A public mirror (`voantony/opencourtvision-oss`) still says AGPL. That mismatch is a blocker, not a release. Do not treat this branch as published. The audit and the exclude list are in [docs/OPEN-SOURCE-CHECKLIST.md](docs/OPEN-SOURCE-CHECKLIST.md).
+This repo is public under the MIT licence, copyright Antony Vo. Contributors are welcome. Start with the [good first issues](https://github.com/voantony/OpenCourtVision/issues?q=label%3A%22good+first+issue%22) (#60-#74). An older public mirror (`voantony/opencourtvision-oss`) is still AGPL and is not this licence. The audit and the exclude list are in [docs/OPEN-SOURCE-CHECKLIST.md](docs/OPEN-SOURCE-CHECKLIST.md).
 
 ## What Vamos is
 
@@ -57,7 +57,7 @@ Everything runs locally. The primary target is Apple Silicon (developed on an M2
 ## Quickstart
 
 ```bash
-git clone https://github.com/voantony/OpenCourtVision   # private development repo
+git clone https://github.com/voantony/OpenCourtVision   # public under MIT
 cd OpenCourtVision
 make dev                               # venv, install, synthetic MatchReport v2 tests only
 python benchmarks/run_eval.py          # optional: synthetic audio clips, needs ffmpeg
@@ -284,7 +284,7 @@ See [ROADMAP.md](ROADMAP.md). Third-party licences: [THIRD_PARTY_NOTICES.md](THI
 
 ## Contributing
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Starter issues are drafted in [docs/good-first-issues.md](docs/good-first-issues.md). They are not opened on GitHub from this branch.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Start with the [good first issues](https://github.com/voantony/OpenCourtVision/issues?q=label%3A%22good+first+issue%22) (#60-#74).
 
 Sign off commits with `Signed-off-by`. Do not add an AGPL dependency. Do not commit footage, labels from a real match, weights, or a face. Security issues go to the address in [SECURITY.md](SECURITY.md), not into a public issue.
 
