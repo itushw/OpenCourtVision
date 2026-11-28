@@ -54,7 +54,7 @@ These can sit beside MIT code. They are not relicensed as MIT. ffmpeg on the PAT
 
 Do not ship, and do not import from the public engine:
 
-- Ultralytics YOLO / YOLO11-pose (AGPL-3.0), including `tools/point_winner/pw_tracks.py`
+- Ultralytics YOLO / YOLO11-pose (AGPL-3.0). Not imported. `tools/point_winner/pw_tracks.py` uses RF-DETR Nano (Apache-2.0) for person boxes.
 - BoxMOT (AGPL-3.0)
 - yastrebksv TrackNet, TennisProject, TennisCourtDetector, RallyClip, RallyVision (no licence)
 - keypoint-MoSeq and MonoTrack (non-commercial)

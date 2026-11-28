@@ -7,8 +7,9 @@ and merged into the 640x360 box/keypoint arrays (so pw_stages reads them unchang
 as far_boxes / far_kp. --only_points skips labelled non-points (pw_stages only reads kind=point with a winner).
 
 Runs on Antony's Mac at low priority. Ball: TrackNet tennis weights (yastrebksv/TrackNet, 3-frame 640x360; licence to
-verify before any product use). Players: Ultralytics YOLO11s-pose (AGPL-3.0: internal measurement only, never shipped;
-product path is RF-DETR Nano, Apache-2.0). Output: one compact .npz per segment + a mid-frame JPEG, under --out.
+verify before any product use). Players: RF-DETR Nano (Apache-2.0), the same detector as tools/player_id/pid_run.py.
+It writes person boxes. Body-keypoint slots stay NaN (this detector has no pose head). Output: one compact .npz per
+segment + a mid-frame JPEG, under --out.
 """
 import argparse
 import json
@@ -21,14 +22,17 @@ import numpy as np
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--video", required=True); ap.add_argument("--labels", required=True); ap.add_argument("--out", required=True)
-ap.add_argument("--tn", default=os.path.expanduser("~/models/tracknet")); ap.add_argument("--pose", default=os.path.expanduser("~/models/yolo/yolo11s-pose.pt"))
+ap.add_argument("--tn", default=os.path.expanduser("~/models/tracknet"))
+ap.add_argument("--rfdetr", default=os.path.expanduser("~/models/rfdetr"), help="RF-DETR Nano checkpoint directory (Apache-2.0)")
+ap.add_argument("--pose", default="", help="ignored. Player boxes come from RF-DETR. An AGPL pose weight file is not loaded.")
 ap.add_argument("--pre", type=float, default=6.0, help="seconds before the labelled point END (winner needs the ending, not the whole rally)"); ap.add_argument("--post", type=float, default=3.0)
 ap.add_argument("--batch", type=int, default=2)
 ap.add_argument("--fps", type=float, default=30.0); ap.add_argument("--pose_every", type=int, default=3)
 ap.add_argument("--ffmpeg", default=os.path.expanduser("~/bin/ffmpeg"))
 ap.add_argument("--prelabels", help="S0 v2: cc prelabels.json (audio contacts + courts_by_view, source px); enables the contact window + far crop")
 ap.add_argument("--tc_pre", type=float, default=4.0); ap.add_argument("--tc_post", type=float, default=3.5)
-ap.add_argument("--far_imgsz", type=int, default=1920); ap.add_argument("--only_points", action="store_true")
+ap.add_argument("--far_imgsz", type=int, default=1920, help="accepted for old command lines; RF-DETR Nano uses its own 384 input")
+ap.add_argument("--only_points", action="store_true")
 ap.add_argument("--limit", type=int, default=0, help="process at most N segments (cost check)")
 ap.add_argument("--court_override", help="JSON {view, H_img2court} (or a list of them): replaces that view's homography from the prelabels, "
                 "e.g. the manual court-setup fit tests/fixtures/court_17oct_view0_manual.json")
@@ -42,11 +46,11 @@ import cv2  # noqa: E402
 import torch  # noqa: E402
 from model import BallTrackerNet  # noqa: E402
 from pw_merge import merge_far  # noqa: E402
-from ultralytics import YOLO  # noqa: E402
+from pw_people import detect_batch, load_rfdetr, write_boxes  # noqa: E402
 
 dev = "mps" if torch.backends.mps.is_available() else "cpu"
 tn = BallTrackerNet(); tn.load_state_dict(torch.load(os.path.join(a.tn, "model_best.pt"), map_location="cpu")); tn = tn.to(dev).eval()
-pose = YOLO(a.pose)
+people, person_id = load_rfdetr(a.rfdetr, dev)
 W, H = 640, 360
 L = json.load(open(a.labels))
 segs = [p for p in L["points"] if p.get("start") is not None]
@@ -97,15 +101,15 @@ def window(p):
 log = open(os.path.join(a.out, "progress.log"), "a")
 
 def far_players(ff, roi, nk):
-    """native-res far-half pose; returns (nk,8,5) boxes and (nk,8,17,3) kps in SOURCE px."""
+    """native-res far-half people; returns (nk,8,5) boxes and (nk,8,17,3) kps in SOURCE px.
+
+    Keypoint slots stay NaN: RF-DETR Nano has no pose head. pw_stages treats that as no arm signal.
+    """
     x0, y0 = roi[:2]; FB = np.full((nk, 8, 5), np.nan, np.float32); FP = np.full((nk, 8, 17, 3), np.nan, np.float32)
     for s in range(0, min(len(ff), nk), 4):
-        res = pose.predict(list(ff[s:min(s + 4, nk)]), device=dev, verbose=False, imgsz=a.far_imgsz, conf=0.25, classes=[0])
-        for j, r in enumerate(res):
-            if r.boxes is None or not len(r.boxes): continue
-            bx = r.boxes.xyxy.cpu().numpy(); cf = r.boxes.conf.cpu().numpy(); kp = r.keypoints.data.cpu().numpy()
-            o = np.argsort(-cf)[:8]; bx = bx[o] + [x0, y0, x0, y0]; kp = kp[o].copy(); kp[..., 0] += x0; kp[..., 1] += y0
-            FB[s + j, :len(o), :4] = bx; FB[s + j, :len(o), 4] = cf[o]; FP[s + j, :len(o)] = kp
+        batch = list(ff[s:min(s + 4, nk)])
+        for j, (xy, cf) in enumerate(detect_batch(people, batch, person_id)):
+            write_boxes(FB[s + j], xy, cf, origin=(x0, y0))
     return FB, FP
 
 def merge(B, P, FB, FP, roi):
@@ -132,12 +136,9 @@ def ball(fr):
 def players(fr):
     k = list(range(0, len(fr), a.pose_every)); P = np.full((len(k), 8, 17, 3), np.nan, np.float32); B = np.full((len(k), 8, 5), np.nan, np.float32)
     for s in range(0, len(k), 8):
-        res = pose.predict(list(fr[k[s:s + 8]]), device=dev, verbose=False, imgsz=640, conf=0.25, classes=[0])
-        for j, r in enumerate(res):
-            if r.boxes is None or not len(r.boxes): continue
-            bx = r.boxes.xyxy.cpu().numpy(); cf = r.boxes.conf.cpu().numpy(); kp = r.keypoints.data.cpu().numpy()
-            o = np.argsort(-cf)[:8]
-            B[s + j, :len(o), :4] = bx[o]; B[s + j, :len(o), 4] = cf[o]; P[s + j, :len(o)] = kp[o]
+        batch = [fr[i] for i in k[s:s + 8]]
+        for j, (xy, cf) in enumerate(detect_batch(people, batch, person_id)):
+            write_boxes(B[s + j], xy, cf)
     return np.array(k), B, P
 
 CHUNK = 270                                                  # frames per chunk (multiple of pose_every): bounded memory on whole points
